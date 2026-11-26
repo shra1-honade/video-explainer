@@ -845,6 +845,8 @@ def build(project, style_arg=None):
         pad_x=cs.get("pad", [24, 12])[0], pad_y=cs.get("pad", [24, 12])[1],
         cap_border=css_color(cs.get("border", "#00000000")),
         em=css_color(cs.get("emphasis") or th["accent"]),
+        em_color=css_color(cs.get("emphasis_color") or "#FFFFFF"),
+        orb_display="none" if style.get("bg_orb") in (False, "off") else "block",
         cap_max_w=int(W * (0.86 if portrait else 0.78)),
         w_title=th.get("title_weight", 800),
         w_body=th.get("body_weight", 500),
@@ -888,7 +890,7 @@ PAGE = """<!DOCTYPE html>
 html, body {{ margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: Fbody, sans-serif; }}
 #root {{ position: relative; width: {W}px; height: {H}px; overflow: hidden; background: var(--bg); }}
 #bg-world {{ position: absolute; inset: 0; overflow: hidden; pointer-events: none; }}
-#bg-orb {{ position: absolute; left: 14%; top: 10%; width: 72%; height: 68%; border-radius: 50%; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 13%, rgba(0,0,0,0)), rgba(0,0,0,0) 70%); }}
+#bg-orb {{ display: {orb_display}; position: absolute; left: 14%; top: 10%; width: 72%; height: 68%; border-radius: 50%; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 13%, rgba(0,0,0,0)), rgba(0,0,0,0) 70%); }}
 .scene {{ position: absolute; inset: 0; background: transparent; }}
 .stage {{ position: absolute; inset: 0; padding: {safe_top}px {safe_x}px {safe_bottom}px {safe_x}px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; box-sizing: border-box; }}
 .sec-head {{ font: {w_title} calc(50px * {scale})/1.15 Ftitle, sans-serif; color: var(--text); letter-spacing: -0.02em; text-align: center; }}
@@ -972,7 +974,7 @@ html, body {{ margin: 0; width: 100%; height: 100%; overflow: hidden; background
 .cap {{ position: absolute; left: 0; width: {W}px; z-index: 50; text-align: center; transform: translateY(-50%); pointer-events: none; }}
 .cap .band {{ display: inline-block; max-width: {cap_max_w}px; padding: {pad_y}px {pad_x}px; border-radius: {cap_radius}px; background: {cap_box};
              box-shadow: 0 0 0 1.5px {cap_border}; font: {w_cap} {cap_size}px/1.25 Fcap, sans-serif; color: {cap_color}; }}
-.cap .em {{ background: {em}; color: #FFFFFF; padding: 2px 10px; border-radius: 6px; }}
+.cap .em {{ background: {em}; color: {em_color}; padding: 2px 10px; border-radius: 6px; }}
 </style></head><body>
 <div id="root" data-composition-id="explainer" data-width="{W}" data-height="{H}" data-fps="30" data-start="0" data-duration="{dur}">
   <div id="bg-world" data-layout-allow-overflow><div id="bg-orb"></div></div>

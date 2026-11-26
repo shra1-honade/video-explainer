@@ -89,7 +89,7 @@ Sound effects: on
 - `Aspect`: `16:9` (`1920x1080`, default), `9:16` (`1080x1920`), or `1:1` (`1080x1080`).
 - `Audience`: `general` (default; alias `smart adult`), `eli5`, or `technical` (alias `engineer`).
 - `Max duration`: seconds (`120` default).
-- `Style`: `default`, `paper`, `blueprint`, or path to a `.json` file.
+- `Style`: `default`, `paper`, `blueprint`, `sunset` (warm plum and orange), `neon` (black with fuchsia and cyan, uppercase captions), `ink` (monochrome light), `forest` (deep green and gold), `pastel` (light pink and violet), or path to a `.json` file.
 - `Voice`: `kokoro[:voice_id]` (`af_heart`, `af_nova`, `am_adam`, `bf_emma`, `bm_george`, etc.), `gemini[:VoiceName]` (`Kore`, `Puck`, `Charon`; optional `Voice style:` and `Voice model:`), `<audio_path>`, or `none`.
 - `Captions`: `auto` (`on` when voiced, `off` when `Voice: none`), `on`, or `off`.
 - `Music`: `synth[:cosmic|warm|minimal]`, `<audio_path>`, or `none`. `Music level`: `-19` default when voiced, `-14` LUFS unvoiced. `Music lift`: `start-end` ranges (`+9 dB`).
@@ -240,7 +240,7 @@ Auto-injected when `Mode: 3d` or `Studio3D` / `THREE.` appears in `graphics/*.ht
 
 ## `style.json` and themes
 
-Built-in presets: `default`, `paper`, and `blueprint`. Lookup order: `--style` -> `<project>/style.json` -> `Style:` in `script.md` -> `~/.config/video-explainer/style.json` -> `styles/default.json`.
+Built-in presets: `default`, `paper`, `blueprint`, `sunset`, `neon`, `ink`, `forest`, and `pastel`. Lookup order: `--style` -> `<project>/style.json` -> `Style:` in `script.md` -> `~/.config/video-explainer/style.json` -> `styles/default.json`.
 
 ```json
 {
@@ -255,3 +255,5 @@ Built-in presets: `default`, `paper`, and `blueprint`. Lookup order: `--style` -
   "sound_effects": "subtle"
 }
 ```
+
+Optional keys: `caption.emphasis_color` (text color on the emphasis pill, default `#FFFFFF`; use a dark value on light accents) and top-level `bg_orb` (`"off"` removes the drifting accent glow behind non-graphic scenes, default on). Stage backgrounds and text in `graphic:` compositions follow `theme.background` and `theme.text` unless the stage has a `paper` or `blueprint` class.

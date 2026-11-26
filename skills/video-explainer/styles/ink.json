@@ -1,0 +1,25 @@
+{
+  "background": "#F5F5F4",
+  "caption": {
+    "color": "#0C0A09",
+    "box": "#FFFFFFF2",
+    "border": "#0C0A09",
+    "emphasis": "#0C0A09",
+    "emphasis_color": "#FFFFFF",
+    "radius": 2
+  },
+  "theme": {
+    "background": "#F5F5F4",
+    "surface": "#FFFFFF",
+    "surface_2": "#E7E5E4",
+    "border": "#0C0A0926",
+    "text": "#0C0A09",
+    "muted": "#57534E",
+    "accent": "#0C0A09",
+    "accent_2": "#57534E",
+    "good": "#15803D",
+    "warn": "#B45309",
+    "danger": "#B91C1C"
+  },
+  "bg_orb": "off"
+}

@@ -135,7 +135,7 @@ Captions: off
             self.assertEqual(common.resolve_aspect(parsed), ("16:9", (1920, 1080)))
             self.assertEqual(parsed["audience"], "general")
             self.assertEqual(parsed["max_duration"], 120.0)
-            for preset in ("default", "paper", "blueprint"):
+            for preset in common.PRESET_STYLES:
                 st = common.load_style(tmp, style_arg=preset)
                 self.assertIn("accent", st["theme"])
                 self.assertTrue(os.path.isfile(st["caption"]["font"]))
@@ -228,6 +228,13 @@ Captions: off
 
     def test_review_url_path_is_percent_encoded(self):
         self.assertEqual(review_page.url_path("/p/renders #1/v%20 a?.mp4", "/p"), "renders%20%231/v%2520%20a%3F.mp4")
+
+    def test_all_presets_load_with_distinct_palettes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            accents = {p: common.load_style(tmp, style_arg=p)["theme"]["accent"] for p in common.PRESET_STYLES}
+            self.assertGreaterEqual(len(set(accents.values())), len(accents) - 1, accents)
+            self.assertEqual(common.load_style(tmp, style_arg="ink")["bg_orb"], "off")
+            self.assertEqual(common.load_style(tmp, style_arg="neon")["caption"]["emphasis_color"], "#08000F")
 
     def test_parse_json_output_ignores_leading_brackets(self):
         raw = '[hyperframes] browserGpuMode probe -> hardware\n{\n  "ok": true,\n  "lint": {"errorCount": 0}\n}\n'

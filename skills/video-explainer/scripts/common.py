@@ -78,7 +78,7 @@ AUDIENCE_ALIASES = {
     "engineering": "technical",
 }
 DEFAULT_MAX_DURATION = 120.0
-PRESET_STYLES = ("default", "paper", "blueprint")
+PRESET_STYLES = ("default", "paper", "blueprint", "sunset", "neon", "ink", "forest", "pastel")
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS_ENV = os.path.expanduser("~/.config/video-explainer/.env")
 

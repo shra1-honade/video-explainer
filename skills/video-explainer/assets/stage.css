@@ -5,9 +5,9 @@
   width: var(--w, 1920px);
   height: var(--h, 1080px);
   overflow: hidden;
-  background: #060916;
+  background: var(--bg, #060916);
   font-family: Fbody, -apple-system, BlinkMacSystemFont, sans-serif;
-  color: #f8fafc;
+  color: var(--text, #f8fafc);
   user-select: none;
 }
 
