@@ -288,7 +288,7 @@ def write_page(root, page, video, scenes):
     poster = os.path.join(os.path.dirname(page), "poster.jpg")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "3", poster], check=True)
     poster_src = "/" + os.path.relpath(poster, root) + f"?v={os.stat(video).st_mtime_ns}"
-    content = PAGE.format(css=CSS, js=JS, src=html.escape(src), poster=html.escape(poster_src), scenes=json.dumps(scenes), dur=dur, fps=fps)
+    content = PAGE.format(css=CSS, js=JS, src=html.escape(src), poster=html.escape(poster_src), scenes=json.dumps(scenes).replace("<", "\\u003c"), dur=dur, fps=fps)
     atomic_text(page, content)
 
 

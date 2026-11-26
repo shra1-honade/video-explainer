@@ -1,7 +1,7 @@
 """Procedural motion-graphics sound effects and ambient synth score engine.
 Synthesizes studio-clean motion cues (whooshes, sub-drops, risers, rumbles, chimes, pops, ticks)
 and speech-pocketed ambient pads in pure NumPy at 48 kHz stereo with zero external assets or API keys."""
-import hashlib, re
+import hashlib, re, zlib
 import numpy as np
 
 SR = 48000
@@ -140,7 +140,7 @@ def synth_cue(kind, intensity=1.0, pan=0.0, duration=None, seed=0, sr=SR):
     """Synthesize a single stereo sound effect cue at 48 kHz."""
     kind = (kind or "tap").strip().lower()
     gain = float(np.clip(intensity, 0.05, 2.0))
-    rng = np.random.default_rng(101 + abs(hash((kind, seed))) % 10000)
+    rng = np.random.default_rng(101 + zlib.crc32(f"{kind}:{seed}".encode()) % 10000)
 
     if kind == "tap":
         n = int((duration or 0.045) * sr)

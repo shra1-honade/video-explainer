@@ -22,10 +22,12 @@ def main():
 
     out = os.path.abspath(a.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
+    if os.path.isfile(out):
+        os.remove(out)
     subprocess.run([
         chrome[-1], "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=2",
         f"--window-size={width},{a.height // 2}", "--virtual-time-budget=8000", f"--screenshot={out}", a.url,
-    ], capture_output=True)
+    ], capture_output=True, timeout=120)
     if not os.path.isfile(out):
         die(f"Chrome could not capture {a.url}")
     print(f"Captured {a.url} -> {out} ({width * 2}px wide). Inspect it, then pick a TOP>TOP drift for page: or mark boxes for receipt:.")

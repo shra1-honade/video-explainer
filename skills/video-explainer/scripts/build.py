@@ -294,7 +294,7 @@ def prep_clip(src_abs, dur, out, loop_short=False):
         ff += ["-stream_loop", "-1"]
     ff += [
         "-i", src_abs, "-t", f"{dur:.3f}",
-        "-vf", f"scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps={FPS}",
+        "-vf", f"scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2,fps={FPS}",
         "-r", str(FPS), "-an", "-c:v", "libx264", "-crf", "19", "-g", "15", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out,
     ]
     run(ff)
@@ -393,8 +393,9 @@ def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev
     if vt == "card":
         same = prev_card and prev_card["title"] == v["title"] and v["rows"][:len(prev_card["rows"])] == prev_card["rows"]
         shown = len(prev_card["rows"]) if same else 0
+        HIDDEN_ROW_ATTR = " style='visibility:hidden'"
         rows_html = "".join(
-            f'<div id="{sid}r{k}" class="card-row"{"" if k < len(v["rows"]) else " style=\'visibility:hidden\'"}>'
+            f'<div id="{sid}r{k}" class="card-row"{"" if k < len(v["rows"]) else HIDDEN_ROW_ATTR}>'
             f'<span class="rn">{k + 1:02d}</span><span class="rt">{esc(r)}</span></div>'
             for k, r in enumerate(final_rows[i])
         )

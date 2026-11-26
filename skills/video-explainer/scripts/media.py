@@ -382,7 +382,7 @@ def cmd_clip(args):
             die(f"source has no readable video stream: {src}")
 
         vf = (
-            f"scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease,"
+            f"scale=w='min(1920,iw)':h='min(1920,ih)':force_original_aspect_ratio=decrease,"
             f"scale=trunc(iw/2)*2:trunc(ih/2)*2,fps={FPS}"
         )
         ff = ["ffmpeg", "-v", "error", "-y"]

@@ -210,6 +210,21 @@ Captions: off
                 common.parse_script(md)
             self.assertIn("line 4", str(cm.exception))
 
+    def test_scene_ids_must_be_valid_selectors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            md = os.path.join(tmp, "script.md")
+            for bad in ("01", "s 1", "1s"):
+                write_text(md, f"Voice: none\n## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| {bad} | 0 | 2 | title: Hi ; Sub |\n")
+                with self.assertRaises(SystemExit) as cm:
+                    common.validate_scenes(common.parse_script(md), tmp)
+                self.assertIn("line 5", str(cm.exception))
+
+    def test_sfx_cues_are_deterministic_across_processes(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import sfx; print(float(abs(sfx.synth_cue('whoosh')).sum()))"
+        outs = {subprocess.run([sys.executable, "-c", code, SCRIPTS_DIR], capture_output=True, text=True,
+                               env=dict(os.environ, PYTHONHASHSEED=str(i))).stdout for i in (1, 2)}
+        self.assertEqual(len(outs), 1)
+
     def test_parse_json_output_ignores_leading_brackets(self):
         raw = '[hyperframes] browserGpuMode probe -> hardware\n{\n  "ok": true,\n  "lint": {"errorCount": 0}\n}\n'
         obj = common.parse_json_output(raw, "check")

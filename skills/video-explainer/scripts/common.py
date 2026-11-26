@@ -587,6 +587,8 @@ def validate_scenes(script_data, project, duration=None):
         die("script.md has no rows under '## Scenes'")
     seen_ids = set()
     for sc in scenes:
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", sc["id"]):
+            die(f"script.md line {sc['line']}: scene id '{sc['id']}' must start with a letter and use only letters, digits, '-' or '_'")
         if sc["id"] in seen_ids:
             die(f"script.md line {sc['line']}: duplicate scene id '{sc['id']}'")
         seen_ids.add(sc["id"])
