@@ -78,6 +78,17 @@ AUDIENCE_ALIASES = {
     "engineering": "technical",
 }
 DEFAULT_MAX_DURATION = 120.0
+TRANSITIONS = ("cut", "motion", "fade", "zoom", "wipe")
+TRANSITION_ALIASES = {"slide": "motion", "push": "motion", "dissolve": "fade", "crossfade": "fade", "none": "cut"}
+MOTION_DEFAULT = {"ease_out": "power3.out", "slide_distance": 1.0, "duration_scale": 1.0}
+MOTION_PRESETS = {
+    "default": dict(MOTION_DEFAULT),
+    "snappy": {"ease_out": "power4.out", "slide_distance": 0.7, "duration_scale": 0.7},
+    "smooth": {"ease_out": "sine.out", "slide_distance": 1.3, "duration_scale": 1.3},
+    "bouncy": {"ease_out": "back.out(1.6)", "slide_distance": 1.0, "duration_scale": 1.1},
+    "calm": {"ease_out": "power1.out", "slide_distance": 1.6, "duration_scale": 1.6},
+    "minimal": {"ease_out": "power1.out", "slide_distance": 0.0, "duration_scale": 1.0},
+}
 PRESET_STYLES = ("default", "paper", "blueprint", "sunset", "neon", "ink", "forest", "pastel")
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SETTINGS_ENV = os.path.expanduser("~/.config/video-explainer/.env")
@@ -470,6 +481,7 @@ def parse_script(path):
                     "end": _num_or_auto(row["end"], i, "end"),
                     "visual": parse_visual(row["visual"], i),
                     "note": row.get("note", ""),
+                    "transition": normalize_transition(row["transition"], f"script.md line {i}") if row.get("transition", "").strip() else None,
                     "line": i,
                 })
             elif section.startswith("caption"):
@@ -548,6 +560,51 @@ def resolve_max_duration(script_data):
     if val <= 0 or not np.isfinite(val):
         die(f"script.md line {line_no}: Max duration must be greater than 0, got '{raw}'")
     return val
+
+
+def normalize_transition(raw, where):
+    """Return a canonical transition name ('cut' | 'motion' | 'fade' | 'zoom' | 'wipe')."""
+    norm = re.sub(r"[\s_-]+", " ", str(raw).strip().lower())
+    norm = TRANSITION_ALIASES.get(norm, norm)
+    if norm in TRANSITIONS:
+        return norm
+    die(f"{where}: Transition must be one of {', '.join(TRANSITIONS)} (or alias slide, dissolve, none), got '{raw}'")
+
+
+def resolve_motion(script_data, style=None):
+    """Merge motion settings: defaults <- style.json 'motion' (preset name or dict) <- 'Motion:' header."""
+    cfg = dict(MOTION_DEFAULT)
+
+    def apply(value, where):
+        if isinstance(value, str):
+            name = re.sub(r"[\s_-]+", " ", value.strip().lower()) or "default"
+            if name not in MOTION_PRESETS:
+                die(f"{where}: Motion must be one of {', '.join(MOTION_PRESETS)}, got '{value}'")
+            cfg.update(MOTION_PRESETS[name])
+        elif isinstance(value, dict):
+            for key, val in value.items():
+                if key == "preset":
+                    apply(val, where)
+                elif key == "ease_out":
+                    if not isinstance(val, str) or not re.fullmatch(r"[A-Za-z0-9_.(), -]{1,40}", val):
+                        die(f"{where}: motion.ease_out must be a GSAP ease name like 'power3.out', got {val!r}")
+                    cfg[key] = val.strip()
+                elif key in ("slide_distance", "duration_scale"):
+                    lo, hi = (0.0, 4.0) if key == "slide_distance" else (0.25, 3.0)
+                    if isinstance(val, bool) or not isinstance(val, (int, float)) or not lo <= val <= hi:
+                        die(f"{where}: motion.{key} must be a number from {lo} to {hi}, got {val!r}")
+                    cfg[key] = float(val)
+                else:
+                    die(f"{where}: unknown motion key '{key}' (use preset, ease_out, slide_distance, duration_scale)")
+        else:
+            die(f"{where}: motion must be a preset name or an object")
+
+    if style and style.get("motion") is not None:
+        apply(style["motion"], "style.json motion")
+    entry = script_data["settings"].get("motion")
+    if entry and entry[0].strip():
+        apply(entry[0], f"script.md line {entry[1]}")
+    return cfg
 
 
 def resolve_aspect(script_data):

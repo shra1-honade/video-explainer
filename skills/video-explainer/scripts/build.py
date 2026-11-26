@@ -4,8 +4,9 @@ optional music/SFX, captions, built-in primitives, webpage/receipt captures, and
 import hashlib, html, json, os, re, shutil, subprocess, urllib.request
 
 import numpy as np
-from common import (FPS, SKILL_DIR, captions_enabled, die, frames, load_style, parse_script, probe,
-                    project_paths, resolve_aspect, resolve_voice, run, setting, validate_scenes)
+from common import (FPS, MOTION_DEFAULT, SKILL_DIR, captions_enabled, die, frames, load_style, normalize_transition,
+                    parse_script, probe, project_paths, resolve_aspect, resolve_motion, resolve_voice, run, setting,
+                    validate_scenes)
 from sfx import resolve_cue_time, synth_ambient_score, synth_cue
 
 SR = 48000
@@ -328,6 +329,48 @@ def _ensure_three_script_src(A):
         shutil.copy2(THREE_CACHE, dst)
         return "../assets/three.min.js"
     return THREE_CDN
+
+
+def apply_motion(lines, m):
+    """Rewrite entrance tweens (the autoAlpha reveals) to follow the resolved motion settings."""
+    if m == MOTION_DEFAULT:
+        return lines
+    out = []
+    for ln in lines:
+        if "autoAlpha: 0" in ln or "autoAlpha: 1" in ln:
+            ln = re.sub(r'ease: "power[23]\.out"', lambda _: f'ease: "{m["ease_out"]}"', ln)
+            ln = re.sub(r"(autoAlpha: 0, [xy]: )(-?\d+)", lambda mo: f'{mo.group(1)}{round(int(mo.group(2)) * m["slide_distance"])}', ln)
+            ln = re.sub(r"(duration: )(\d*\.\d+)", lambda mo: f'{mo.group(1)}{float(mo.group(2)) * m["duration_scale"]:.3f}', ln)
+        out.append(ln)
+    return out
+
+
+def transition_in_js(kind, sid, W, mount_t0, ov_in):
+    """Tweens that bring scene `sid` in over [mount_t0, mount_t0 + 2 * ov_in]."""
+    dur = f"{2 * ov_in:.3f}"
+    if kind == "fade":
+        return (f'tl.set("#{sid}", {{ autoAlpha: 0 }}, {mount_t0:.3f}); '
+                f'tl.to("#{sid}", {{ autoAlpha: 1, duration: {dur}, ease: "none" }}, {mount_t0:.3f});')
+    if kind == "zoom":
+        return (f'tl.set("#{sid}", {{ autoAlpha: 0, scale: 1.12, transformOrigin: "50% 50%" }}, {mount_t0:.3f}); '
+                f'tl.to("#{sid}", {{ autoAlpha: 1, scale: 1, duration: {dur}, ease: "power2.out" }}, {mount_t0:.3f});')
+    if kind == "wipe":
+        return (f'tl.set("#{sid}", {{ autoAlpha: 1, clipPath: "inset(0% 100% 0% 0%)" }}, {mount_t0:.3f}); '
+                f'tl.to("#{sid}", {{ clipPath: "inset(0% 0% 0% 0%)", duration: {dur}, ease: "power2.inOut" }}, {mount_t0:.3f});')
+    return (f'tl.set("#{sid}", {{ autoAlpha: 1, x: {W} }}, {mount_t0:.3f}); '
+            f'tl.to("#{sid}", {{ x: 0, duration: {dur}, ease: "power3.inOut" }}, {mount_t0:.3f});')
+
+
+def transition_out_js(kind, sid, W, start_t, ov_out):
+    """Tweens that move scene `sid` out over [start_t, start_t + 2 * ov_out]; a wipe holds still under the incoming scene."""
+    dur = f"{2 * ov_out:.3f}"
+    if kind == "fade":
+        return f'tl.to("#{sid}", {{ autoAlpha: 0, duration: {dur}, ease: "none", immediateRender: false }}, {start_t:.3f});'
+    if kind == "zoom":
+        return f'tl.to("#{sid}", {{ autoAlpha: 0, scale: 0.94, duration: {dur}, ease: "power2.in", immediateRender: false }}, {start_t:.3f});'
+    if kind == "wipe":
+        return ""
+    return f'tl.to("#{sid}", {{ x: -{W}, duration: {dur}, ease: "power3.inOut", immediateRender: false }}, {start_t:.3f});'
 
 
 def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev_card, js, sfx, visual_mode="motion"):
@@ -700,8 +743,12 @@ def build(project, style_arg=None):
             spans.append({"idx": idx, "scene": sc, "start": sc["start"], "end": sc["end"], "shared_beats": []})
             idx += 1
 
-    trans_mode = (setting(script, "transition") or "motion").strip().lower()
-    use_pan = trans_mode != "cut" and len(spans) > 1
+    motion_cfg = resolve_motion(script, style)
+    trans_mode = normalize_transition(setting(script, "transition") or style.get("transition") or "motion", "script.md Transition")
+    pair_kind = []
+    for k in range(len(spans) - 1):
+        override = spans[k + 1]["scene"].get("transition")
+        pair_kind.append(override or trans_mode)
     pan_half = []
     for k in range(len(spans) - 1):
         a_sc, b_sc = spans[k]["scene"], spans[k + 1]["scene"]
@@ -712,7 +759,7 @@ def build(project, style_arg=None):
             and b_v["title"] == a_v["title"]
             and b_v["rows"][:len(a_v["rows"])] == a_v["rows"]
         )
-        if not use_pan or same_card:
+        if pair_kind[k] == "cut" or same_card:
             pan_half.append(0.0)
         else:
             da = spans[k]["end"] - spans[k]["start"]
@@ -731,23 +778,23 @@ def build(project, style_arg=None):
         mount_t1 = min((total - 0.5) / FPS, t1 + ov_out)
         mount_d = max(1 / FPS, mount_t1 - mount_t0)
         sid = sc["id"]
+        n_js = len(js)
         inner = render_primitive(sc, i, mount_t0, mount_d, W, H, safe_w, safe_h, A, hf, final_rows, prev_card, js, sfx, script["mode"])
+        js[n_js:] = apply_motion(js[n_js:], motion_cfg)
         for beat_t in sp["shared_beats"]:
             sfx.append(("air", beat_t))
         prev_card = sc["visual"] if sc["visual"]["type"] == "card" else None
-        js.append(f'gsap.set("#{sid}", {{ autoAlpha: 0, x: 0 }});')
+        js.append(f'gsap.set("#{sid}", {{ autoAlpha: 0, x: 0, scale: 1 }});')
         if ov_in > 0:
-            js.append(
-                f'tl.set("#{sid}", {{ autoAlpha: 1, x: {W} }}, {mount_t0:.3f}); '
-                f'tl.to("#{sid}", {{ x: 0, duration: {2 * ov_in:.3f}, ease: "power3.inOut" }}, {mount_t0:.3f});'
-            )
-            sfx.append(("air", t0 - ov_in * 0.5))
+            js.append(transition_in_js(pair_kind[k - 1], sid, W, mount_t0, ov_in))
+            if pair_kind[k - 1] != "fade":
+                sfx.append(("air", t0 - ov_in * 0.5))
         else:
             js.append(f'tl.set("#{sid}", {{ autoAlpha: 1, x: 0 }}, {t0:.3f});')
         if ov_out > 0:
             js.append(
-                f'tl.to("#{sid}", {{ x: -{W}, duration: {2 * ov_out:.3f}, ease: "power3.inOut", immediateRender: false }}, {t1 - ov_out:.3f}); '
-                f'tl.set("#{sid}", {{ autoAlpha: 0 }}, {mount_t1:.3f});'
+                transition_out_js(pair_kind[k], sid, W, t1 - ov_out, ov_out)
+                + f' tl.set("#{sid}", {{ autoAlpha: 0 }}, {mount_t1:.3f});'
             )
         else:
             js.append(f'tl.set("#{sid}", {{ autoAlpha: 0 }}, {t1:.3f});')

@@ -6,6 +6,7 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS_DIR = os.path.join(REPO_ROOT, "skills", "video-explainer", "scripts")
 sys.path.insert(0, SCRIPTS_DIR)
 
+import build
 import common
 import media
 import qa
@@ -235,6 +236,35 @@ Captions: off
             self.assertGreaterEqual(len(set(accents.values())), len(accents) - 1, accents)
             self.assertEqual(common.load_style(tmp, style_arg="ink")["bg_orb"], "off")
             self.assertEqual(common.load_style(tmp, style_arg="neon")["caption"]["emphasis_color"], "#08000F")
+
+    def test_transition_and_motion_settings(self):
+        self.assertEqual(common.normalize_transition("Dissolve", "x"), "fade")
+        self.assertEqual(common.normalize_transition("none", "x"), "cut")
+        with self.assertRaises(SystemExit):
+            common.normalize_transition("spin", "x")
+        with tempfile.TemporaryDirectory() as tmp:
+            md = os.path.join(tmp, "script.md")
+            write_text(md, "Motion: snappy\n## Scenes\n| id | start | end | visual | transition |\n|---|---|---|---|---|\n"
+                           "| s01 | 0 | 2 | title: Hi ; Sub | |\n| s02 | 2 | 4 | title: Yo ; Sub | wipe |\n")
+            parsed = common.parse_script(md)
+            self.assertEqual([s["transition"] for s in parsed["scenes"]], [None, "wipe"])
+            m = common.resolve_motion(parsed, {"motion": {"slide_distance": 2}})
+            self.assertEqual((m["ease_out"], m["slide_distance"], m["duration_scale"]), ("power4.out", 0.7, 0.7))
+            for bad in ({"ease_out": 'x");alert(1);("'}, {"slide_distance": 9}, {"nope": 1}):
+                with self.assertRaises(SystemExit):
+                    common.resolve_motion({"settings": {}}, {"motion": bad})
+            write_text(md, "Transition: fade\n## Scenes\n| id | start | end | visual | transition |\n|---|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub | spin |\n")
+            with self.assertRaises(SystemExit) as cm:
+                common.parse_script(md)
+            self.assertIn("line 5", str(cm.exception))
+        line = 'gsap.set("#s01h", { autoAlpha: 0, y: 34 }); tl.to("#s01h", { autoAlpha: 1, y: 0, duration: .48, ease: "power3.out" }, 0.120);'
+        self.assertEqual(build.apply_motion([line], common.MOTION_DEFAULT), [line])
+        out = build.apply_motion([line], {"ease_out": "back.out(1.6)", "slide_distance": 0.5, "duration_scale": 2.0})[0]
+        self.assertIn("autoAlpha: 0, y: 17 }", out)
+        self.assertIn('duration: 0.960, ease: "back.out(1.6)"', out)
+        for kind in ("motion", "fade", "zoom", "wipe"):
+            self.assertIn("tl.", build.transition_in_js(kind, "s02", 1920, 1.0, 0.1))
+        self.assertEqual(build.transition_out_js("wipe", "s01", 1920, 1.0, 0.1), "")
 
     def test_parse_json_output_ignores_leading_brackets(self):
         raw = '[hyperframes] browserGpuMode probe -> hardware\n{\n  "ok": true,\n  "lint": {"errorCount": 0}\n}\n'
