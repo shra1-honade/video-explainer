@@ -13,6 +13,7 @@ BROWSER_UA = (
 WIKI_UA = "VideoExplainerSkill/1.0 (https://github.com/petergyang/video-explainer; local-media-helper)"
 SKIP_WIKI_EXTS = (".pdf", ".djvu", ".ogg", ".ogv", ".oga", ".webm", ".wav", ".mp3", ".flac", ".mid", ".stl")
 DIRECT_VIDEO_EXTS = (".mp4", ".webm", ".mov", ".m4v", ".mkv", ".ogv")
+MAX_DOWNLOAD_BYTES = 150 * 1024 * 1024   # matches the yt-dlp --max-filesize cap
 CHALLENGE_MARKERS = ("cf-chl", "cloudflare", "turnstile", "g-recaptcha", "hcaptcha", "verify you are human", "captcha")
 
 
@@ -82,7 +83,9 @@ def _download_bytes(url, dest_path, expect_media=True):
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 ctype = (resp.headers.get("Content-Type") or "").lower()
-                data = resp.read()
+                data = resp.read(MAX_DOWNLOAD_BYTES + 1)
+            if len(data) > MAX_DOWNLOAD_BYTES:
+                die(f"download exceeds {MAX_DOWNLOAD_BYTES // (1024 * 1024)} MB limit: {url}")
             if expect_media and "text/html" in ctype:
                 sample = data[:4096].decode("utf-8", errors="ignore").lower()
                 if any(m in sample for m in CHALLENGE_MARKERS):

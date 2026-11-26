@@ -423,6 +423,15 @@ def build_server(root, page, feedback, scenes, video, port, words=None):
         def log_message(self, *a):
             pass
 
+        def parse_request(self):
+            if not super().parse_request():
+                return False
+            host = (self.headers.get("Host") or "").rpartition(":")[0] or (self.headers.get("Host") or "")
+            if host not in ("127.0.0.1", "localhost"):
+                self.send_error(403)   # blocks DNS-rebinding reads of the project folder
+                return False
+            return True
+
         def end_headers(self):
             self.send_header("Cache-Control", "no-cache")
             super().end_headers()
