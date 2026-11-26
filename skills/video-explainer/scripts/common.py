@@ -78,6 +78,8 @@ AUDIENCE_ALIASES = {
     "engineering": "technical",
 }
 DEFAULT_MAX_DURATION = 120.0
+CHART_KINDS = ("bar", "line", "pie")
+CHART_ALIASES = {"column": "bar", "columns": "bar", "bars": "bar", "donut": "pie", "trend": "line"}
 TRANSITIONS = ("cut", "motion", "fade", "zoom", "wipe")
 TRANSITION_ALIASES = {"slide": "motion", "push": "motion", "dissolve": "fade", "crossfade": "fade", "none": "cut"}
 MOTION_DEFAULT = {"ease_out": "power3.out", "slide_distance": 1.0, "duration_scale": 1.0}
@@ -422,9 +424,33 @@ def parse_visual(v, line_no):
             "avatar": parts[3] if len(parts) > 3 else "",
         }
 
+    if low.startswith("chart:"):
+        parts = [p.strip() for p in v[6:].split(";")]
+        kind = CHART_ALIASES.get(parts[0].lower(), parts[0].lower())
+        if kind not in CHART_KINDS or len(parts) < 3:
+            die(f"script.md line {line_no}: chart is 'chart: bar|line|pie ; Title ; Label=Value, *Label=Value*, ... [; Caption]'")
+        points = []
+        for raw in [p.strip() for p in parts[2].split(",") if p.strip()]:
+            text, hl = _strip_emphasis_marker(raw)
+            label, eq, val = text.partition("=")
+            num = re.search(r"-?\d+(?:\.\d+)?", val)
+            if "*" in text:
+                die(f"script.md line {line_no}: wrap the whole point to highlight it, like '*{text.replace('*', '')}*', got '{raw}'")
+            if not eq or not label.strip() or not num:
+                die(f"script.md line {line_no}: chart point '{raw}' must look like 'Label=12' (no commas inside values)")
+            points.append({"label": label.strip(), "value": float(num.group(0)), "text": val.strip(), "highlight": hl})
+        lo, hi = (2, 8) if kind == "pie" else (2, 12)
+        if not lo <= len(points) <= hi:
+            die(f"script.md line {line_no}: {kind} chart needs {lo} to {hi} points, got {len(points)}")
+        if kind in ("bar", "pie") and any(p["value"] < 0 for p in points):
+            die(f"script.md line {line_no}: {kind} chart values cannot be negative (use a line chart)")
+        if kind == "pie" and sum(p["value"] for p in points) <= 0:
+            die(f"script.md line {line_no}: pie chart values must add up to more than 0")
+        return {"type": "chart", "kind": kind, "title": parts[1], "points": points, "subtext": parts[3] if len(parts) > 3 else ""}
+
     die(
         f"script.md line {line_no}: unknown visual '{v}'. "
-        "Expected graphic:, title:, card:, flow:, compare:, number:, code:, page:, receipt:, image:, clip:, or quote:"
+        "Expected graphic:, title:, card:, flow:, compare:, number:, chart:, code:, page:, receipt:, image:, clip:, or quote:"
     )
 
 

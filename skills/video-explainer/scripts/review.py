@@ -19,6 +19,8 @@ def describe(vis):
         return f"compare: {vis['left']['heading']} vs {vis['right']['heading']}"
     if vt == "number":
         return f"number: {vis['value']} ({vis['label']})"
+    if vt == "chart":
+        return f"chart ({vis['kind']}): {vis['title']}"
     if vt == "code":
         return f"code: {vis['title']}"
     if vt in ("image", "clip"):

@@ -1,7 +1,7 @@
 """Build script.md into the HyperFrames project (PROJECT/hf) that render.py renders.
 Supports 16:9 (default), 9:16, and 1:1, visual modes (motion, illustrated, 3d), optional voiceover,
 optional music/SFX, captions, built-in primitives, webpage/receipt captures, and bespoke graphics."""
-import hashlib, html, json, os, re, shutil, subprocess, urllib.request
+import hashlib, html, json, math, os, re, shutil, subprocess, urllib.request
 
 import numpy as np
 from common import (FPS, MOTION_DEFAULT, SKILL_DIR, captions_enabled, die, frames, load_style, normalize_transition,
@@ -331,6 +331,137 @@ def _ensure_three_script_src(A):
     return THREE_CDN
 
 
+CHART_COLORS = ("var(--accent)", "var(--accent-2)", "var(--good)", "var(--warn)", "var(--danger)", "var(--muted)",
+                "color-mix(in srgb, var(--accent) 55%, var(--text))", "color-mix(in srgb, var(--accent-2) 55%, var(--text))")
+
+
+def _nice_ceiling(x):
+    if x <= 0:
+        return 1.0
+    mag = 10 ** math.floor(math.log10(x))
+    return next(s * mag for s in (1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10) if x <= s * mag)
+
+
+def render_chart(v, sid, t0, d, safe_w, safe_h, js, sfx):
+    """Animated SVG bar, line, or donut chart. Highlighted points (*Label=1*) stay bold while the rest dim."""
+    pts, kind, n = v["points"], v["kind"], len(v["points"])
+    VW = int(min(safe_w, 1500))
+    VH = int(max(320, min(safe_h * 0.66, 600 if safe_w > safe_h else 860)))
+    any_hl = any(p["highlight"] for p in pts)
+    step = min(0.14, max(0.04, (d - 0.9) / n))
+    t_start = t0 + 0.25
+    parts = []
+
+    def dim(p):
+        return "" if (not any_hl or p["highlight"]) else "opacity:.4;"
+
+    def level(p):
+        return 1 if (not any_hl or p["highlight"]) else 0.4
+
+    def reveal(eid, at, dy=10, op=1):
+        js.append(f'gsap.set("#{eid}", {{ autoAlpha: 0, y: {dy} }}); tl.to("#{eid}", {{ autoAlpha: {op}, y: 0, duration: .3, ease: "power3.out" }}, {at:.3f});')
+
+    left, right, top, bottom = 40, 20, 56, 64
+    pw, ph = VW - left - right, VH - top - bottom
+    base = top + ph
+    fs_lab = 28 if n <= 6 else 22
+    fs_val = 30 if n <= 6 else 24
+
+    if kind in ("bar", "line"):
+        vals = [p["value"] for p in pts]
+        vmax = _nice_ceiling(max(vals)) if kind == "bar" else max(vals)
+        vmin = 0.0 if kind == "bar" else min(vals)
+        if kind == "line" and vmax == vmin:
+            vmax, vmin = vmax + 1, vmin - 1
+        span = (vmax - vmin) or 1.0
+        for g in range(4):
+            gy = top + ph * g / 3
+            parts.append(f'<line class="chart-grid" x1="{left}" x2="{VW - right}" y1="{gy:.1f}" y2="{gy:.1f}"/>')
+        parts.append(f'<line class="chart-axis" x1="{left}" x2="{VW - right}" y1="{base}" y2="{base}"/>')
+
+    if kind == "bar":
+        slot = pw / n
+        bw = min(slot * 0.62, 150)
+        for k, p in enumerate(pts):
+            cx = left + slot * (k + 0.5)
+            h = max(2.0, ph * p["value"] / span)
+            tk = t_start + step * k
+            parts.append(f'<rect id="{sid}b{k}" x="{cx - bw / 2:.1f}" y="{base - h:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="10" '
+                         f'style="fill:{CHART_COLORS[0]};{dim(p)}"/>')
+            parts.append(f'<text id="{sid}v{k}" class="chart-val" x="{cx:.1f}" y="{base - h - 14:.1f}" text-anchor="middle" style="font-size:{fs_val}px;{dim(p)}">{esc(p["text"])}</text>')
+            parts.append(f'<text id="{sid}l{k}" class="chart-lab" x="{cx:.1f}" y="{base + 40}" text-anchor="middle" style="font-size:{fs_lab}px">{esc(p["label"])}</text>')
+            js.append(f'gsap.set("#{sid}b{k}", {{ scaleY: 0, svgOrigin: "{cx:.1f} {base}" }}); tl.to("#{sid}b{k}", {{ scaleY: 1, duration: .55, ease: "power3.out" }}, {tk:.3f});')
+            reveal(f"{sid}v{k}", tk + 0.3, 10, level(p))
+            reveal(f"{sid}l{k}", tk, 8)
+            sfx.append(("tap", tk))
+
+    elif kind == "line":
+        xs = [left + 44 + (pw - 88) * k / (n - 1) for k in range(n)]
+        ys = [top + ph * (1 - (p["value"] - vmin) / span) for p in pts]
+        path = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in zip(xs, ys))
+        area = f'{path} L {xs[-1]:.1f} {base} L {xs[0]:.1f} {base} Z'
+        dur_line = min(1.4, max(0.5, d - 1.0))
+        parts.append(f'<path id="{sid}area" d="{area}" style="fill:{CHART_COLORS[0]};fill-opacity:.16"/>')
+        parts.append(f'<path id="{sid}line" d="{path}" pathLength="1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="7" '
+                     f'style="stroke:{CHART_COLORS[0]};stroke-dasharray:1;stroke-dashoffset:1"/>')
+        js.append(f'gsap.set("#{sid}area", {{ autoAlpha: 0 }}); tl.to("#{sid}area", {{ autoAlpha: 1, duration: {dur_line:.3f}, ease: "none" }}, {t_start:.3f});')
+        js.append(f'gsap.set("#{sid}line", {{ strokeDashoffset: 1 }}); tl.to("#{sid}line", {{ strokeDashoffset: 0, duration: {dur_line:.3f}, ease: "power1.inOut" }}, {t_start:.3f});')
+        sfx.append(("tap", t_start))
+        for k, p in enumerate(pts):
+            tk = t_start + dur_line * k / (n - 1)
+            hl_dot = p["highlight"] or not any_hl
+            r = 12 if hl_dot else 8
+            parts.append(f'<circle id="{sid}d{k}" cx="{xs[k]:.1f}" cy="{ys[k]:.1f}" r="{r}" style="fill:var(--bg);stroke:{CHART_COLORS[0]};stroke-width:5;{dim(p)}"/>')
+            parts.append(f'<text id="{sid}v{k}" class="chart-val" x="{xs[k]:.1f}" y="{ys[k] - 24:.1f}" text-anchor="middle" style="font-size:{fs_val}px;{dim(p)}">{esc(p["text"])}</text>')
+            parts.append(f'<text id="{sid}l{k}" class="chart-lab" x="{xs[k]:.1f}" y="{base + 40}" text-anchor="middle" style="font-size:{fs_lab}px">{esc(p["label"])}</text>')
+            js.append(f'gsap.set("#{sid}d{k}", {{ scale: 0, svgOrigin: "{xs[k]:.1f} {ys[k]:.1f}" }}); tl.to("#{sid}d{k}", {{ scale: 1, duration: .3, ease: "back.out(2)" }}, {tk:.3f});')
+            reveal(f"{sid}v{k}", tk + 0.1, 10, level(p))
+            reveal(f"{sid}l{k}", t_start + 0.05 * k, 8)
+
+    else:
+        total = sum(p["value"] for p in pts)
+        rout = min(VH * 0.46, VW * 0.22)
+        thick = rout * 0.4
+        legend_w = min(560, VW - 2 * rout - 140)
+        x0 = (VW - (2 * rout + 70 + legend_w)) / 2
+        cx, cy = x0 + rout, VH / 2
+        acc = 0.0
+        for k, p in enumerate(pts):
+            pct = 100.0 * p["value"] / total
+            tk = t_start + step * k
+            gap = math.radians(0.5) if n > 1 else 0.0
+            a0 = -math.pi / 2 + 2 * math.pi * acc / 100 + gap
+            a1 = -math.pi / 2 + 2 * math.pi * (acc + pct) / 100 - gap
+            big = 1 if a1 - a0 > math.pi else 0
+            pt = lambda r, a: f"{cx + r * math.cos(a):.2f} {cy + r * math.sin(a):.2f}"
+            parts.append(f'<path id="{sid}s{k}" d="M {pt(rout, a0)} A {rout:.2f} {rout:.2f} 0 {big} 1 {pt(rout, a1)} L {pt(rout - thick, a1)} '
+                         f'A {rout - thick:.2f} {rout - thick:.2f} 0 {big} 0 {pt(rout - thick, a0)} Z" style="fill:{CHART_COLORS[k % len(CHART_COLORS)]}"/>')
+            js.append(f'gsap.set("#{sid}s{k}", {{ autoAlpha: 0, scale: .88, svgOrigin: "{cx:.1f} {cy:.1f}" }}); '
+                      f'tl.to("#{sid}s{k}", {{ autoAlpha: {level(p)}, scale: 1, duration: .5, ease: "power3.out" }}, {tk:.3f});')
+            sfx.append(("tap", tk))
+            ly = cy - (n - 1) * 26 + k * 52
+            lx = x0 + 2 * rout + 70
+            parts.append(f'<rect id="{sid}k{k}" x="{lx:.1f}" y="{ly - 16:.1f}" width="32" height="32" rx="8" style="fill:{CHART_COLORS[k % len(CHART_COLORS)]};{dim(p)}"/>')
+            parts.append(f'<text id="{sid}l{k}" class="chart-lab" x="{lx + 48:.1f}" y="{ly + 9:.1f}" style="font-size:{fs_lab + 2}px;{dim(p)}">{esc(p["label"])}</text>')
+            parts.append(f'<text id="{sid}v{k}" class="chart-val" x="{lx + legend_w:.1f}" y="{ly + 9:.1f}" text-anchor="end" style="font-size:{fs_val}px;{dim(p)}">{esc(p["text"])}</text>')
+            for part in ("k", "l", "v"):
+                reveal(f"{sid}{part}{k}", tk + 0.2, 0, level(p))
+            acc += pct
+        hl = next((p for p in pts if p["highlight"]), None)
+        if hl:
+            parts.append(f'<text id="{sid}hc" class="chart-val" x="{cx:.1f}" y="{cy + 14:.1f}" text-anchor="middle" style="font-size:{int(rout * 0.34)}px">{100 * hl["value"] / total:.0f}%</text>')
+            reveal(f"{sid}hc", t_start + step * n, 0)
+
+    title = f'<div id="{sid}ct" class="sec-head">{esc(v["title"])}</div>' if v["title"] else ""
+    sub = f'<div id="{sid}csub" class="num-sub">{esc(v["subtext"])}</div>' if v["subtext"] else ""
+    if v["title"]:
+        js.append(f'gsap.set("#{sid}ct", {{ autoAlpha: 0, y: 20 }}); tl.to("#{sid}ct", {{ autoAlpha: 1, y: 0, duration: .35, ease: "power3.out" }}, {t0 + .04:.3f});')
+    if v["subtext"]:
+        js.append(f'gsap.set("#{sid}csub", {{ autoAlpha: 0, y: 14 }}); tl.to("#{sid}csub", {{ autoAlpha: 1, y: 0, duration: .35, ease: "power2.out" }}, {t0 + .5:.3f});')
+    return (f'<div class="stage">{title}<svg id="{sid}svg" width="{VW}" height="{VH}" viewBox="0 0 {VW} {VH}" style="overflow:visible" data-layout-allow-overflow>'
+            f'{"".join(parts)}</svg>{sub}</div>')
+
+
 def apply_motion(lines, m):
     """Rewrite entrance tweens (the autoAlpha reveals) to follow the resolved motion settings."""
     if m == MOTION_DEFAULT:
@@ -505,6 +636,9 @@ def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev
         if v["subtext"]:
             js.append(f'gsap.set("#{sid}nsub", {{ autoAlpha: 0, y: 14 }}); tl.to("#{sid}nsub", {{ autoAlpha: 1, y: 0, duration: .35, ease: "power2.out" }}, {t0 + .50:.3f});')
         return f'<div class="stage"><div class="num-wrap"><div id="{sid}num" class="bignum">{esc(pre)}0{esc(suf)}</div>{lab}{sub}</div></div>'
+
+    if vt == "chart":
+        return render_chart(v, sid, t0, d, safe_w, safe_h, js, sfx)
 
     if vt == "code":
         step_dt = min(0.28, max(0.14, (d * 0.55) / max(len(v["lines"]), 1)))
@@ -1016,6 +1150,12 @@ html, body {{ margin: 0; width: 100%; height: 100%; overflow: hidden; background
 .quote-by {{ display: flex; flex-direction: column; gap: 6px; }}
 .quote-author {{ font: {w_title} calc(30px * {scale})/1.2 Ftitle, sans-serif; color: var(--text); }}
 .quote-source {{ font: {w_body} calc(23px * {scale})/1.25 Fbody, sans-serif; color: var(--muted); }}
+
+/* chart */
+.chart-grid {{ stroke: var(--border); stroke-width: 2; }}
+.chart-axis {{ stroke: var(--muted); stroke-width: 3; }}
+.chart-lab {{ fill: var(--muted); font-family: Fbody, sans-serif; font-weight: {w_body}; }}
+.chart-val {{ fill: var(--text); font-family: Fnum, Fbody, sans-serif; font-weight: {w_num}; }}
 
 /* captions */
 .cap {{ position: absolute; left: 0; width: {W}px; z-index: 50; text-align: center; transform: translateY(-50%); pointer-events: none; }}

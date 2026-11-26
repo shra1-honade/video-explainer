@@ -266,6 +266,31 @@ Captions: off
             self.assertIn("tl.", build.transition_in_js(kind, "s02", 1920, 1.0, 0.1))
         self.assertEqual(build.transition_out_js("wipe", "s01", 1920, 1.0, 0.1), "")
 
+    def test_chart_visual_parsing_and_validation(self):
+        v = common.parse_visual("chart: Column ; Revenue ; Q1=12, *Q2=$18.5M*, Q3=7 ; USD", 4)
+        self.assertEqual((v["type"], v["kind"], v["title"], v["subtext"]), ("chart", "bar", "Revenue", "USD"))
+        self.assertEqual([p["value"] for p in v["points"]], [12.0, 18.5, 7.0])
+        self.assertEqual([p["highlight"] for p in v["points"]], [False, True, False])
+        self.assertEqual(v["points"][1]["text"], "$18.5M")
+        self.assertEqual(common.parse_visual("chart: line ; T ; A=-3, B=2", 4)["points"][0]["value"], -3.0)
+        bad = ["chart: bar ; T ; A=1", "chart: bar ; T ; A=1, B=-2", "chart: pie ; T ; A=0, B=0",
+               "chart: pie ; T ; " + ", ".join(f"P{i}={i + 1}" for i in range(9)), "chart: radar ; T ; A=1, B=2",
+               "chart: bar ; T ; A=1, B=x", "chart: bar ; T ; A=1, B=*2*", "chart: bar ; T"]
+        for raw in bad:
+            with self.assertRaises(SystemExit, msg=raw) as cm:
+                common.parse_visual(raw, 7)
+            self.assertIn("line 7", str(cm.exception))
+
+    def test_chart_renderer_emits_svg_and_animations(self):
+        for kind in ("bar", "line", "pie"):
+            v = common.parse_visual(f"chart: {kind} ; T ; A=1, *B=3*, C=2", 1)
+            js, sfx = [], []
+            html_out = build.render_chart(v, "s01", 0.0, 3.0, 1680, 800, js, sfx)
+            self.assertIn("<svg", html_out)
+            self.assertIn("gsap.set", "".join(js))
+            self.assertTrue(sfx)
+            self.assertNotIn("nan", html_out.lower())
+
     def test_parse_json_output_ignores_leading_brackets(self):
         raw = '[hyperframes] browserGpuMode probe -> hardware\n{\n  "ok": true,\n  "lint": {"errorCount": 0}\n}\n'
         obj = common.parse_json_output(raw, "check")

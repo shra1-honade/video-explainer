@@ -106,6 +106,7 @@ Separate fields with `;` (use ` / ` instead of `|` inside table cells):
 - `flow: Step 1 -> *Active Step 2* -> Step 3 [; Heading]`
 - `compare: Left :: item 1, item 2 ; Right :: item 1, item 2 [; Heading]`
 - `number: 99.98% ; Label [; Subtext]`
+- `chart: bar|line|pie ; Title ; Q1=12, Q2=18, *Q3=31*, Q4=27 [; Caption]` (animated chart; `Label=Value` points separated by commas, so no commas inside values; wrap a whole point like `*Q3=31*` to highlight it and dim the rest; bar and pie values must be non-negative; 2 to 12 points, 2 to 8 for pie; aliases `column`, `donut`, `trend`)
 - `code: auth.ts ; const token = sign(p); ; *return encrypt(token, key);*` (pad ` ; ` with spaces)
 - `image: media/photo.jpg [; Caption ; Source credit]`
 - `clip: media/demo.mp4 [; Caption ; Source credit]`
