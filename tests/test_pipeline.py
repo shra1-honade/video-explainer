@@ -10,6 +10,7 @@ import common
 import media
 import qa
 import review
+import review_page
 import sfx
 
 
@@ -224,6 +225,9 @@ Captions: off
         outs = {subprocess.run([sys.executable, "-c", code, SCRIPTS_DIR], capture_output=True, text=True,
                                env=dict(os.environ, PYTHONHASHSEED=str(i))).stdout for i in (1, 2)}
         self.assertEqual(len(outs), 1)
+
+    def test_review_url_path_is_percent_encoded(self):
+        self.assertEqual(review_page.url_path("/p/renders #1/v%20 a?.mp4", "/p"), "renders%20%231/v%2520%20a%3F.mp4")
 
     def test_parse_json_output_ignores_leading_brackets(self):
         raw = '[hyperframes] browserGpuMode probe -> hardware\n{\n  "ok": true,\n  "lint": {"errorCount": 0}\n}\n'

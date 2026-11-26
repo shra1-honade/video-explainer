@@ -3,7 +3,7 @@ frame, and clicks Send. The server persists notes and keeps playing; an agent po
 Keep this file identical everywhere it is bundled."""
 import html, json, os, re, subprocess, sys, threading, time, webbrowser, uuid
 from urllib.request import urlopen
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 CSS = """
@@ -280,14 +280,19 @@ def probe(video):
     return float(info["format"]["duration"]), round(int(num) / int(den))
 
 
+def url_path(path, root):
+    """Percent-encoded, forward-slash path relative to root, safe to embed in a URL."""
+    return quote(os.path.relpath(path, root).replace(os.sep, "/"))
+
+
 def write_page(root, page, video, scenes):
     """Write the review page for video. scenes: [{id, start, end, layout, visual, spoken}] covering the whole video."""
     dur, fps = probe(video)
-    src = "/" + os.path.relpath(video, root) + f"?v={int(os.path.getmtime(video))}"
+    src = "/" + url_path(video, root) + f"?v={int(os.path.getmtime(video))}"
     os.makedirs(os.path.dirname(page), exist_ok=True)
     poster = os.path.join(os.path.dirname(page), "poster.jpg")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", video, "-frames:v", "1", "-q:v", "3", poster], check=True)
-    poster_src = "/" + os.path.relpath(poster, root) + f"?v={os.stat(video).st_mtime_ns}"
+    poster_src = "/" + url_path(poster, root) + f"?v={os.stat(video).st_mtime_ns}"
     content = PAGE.format(css=CSS, js=JS, src=html.escape(src), poster=html.escape(poster_src), scenes=json.dumps(scenes).replace("<", "\\u003c"), dur=dur, fps=fps)
     atomic_text(page, content)
 
@@ -325,14 +330,14 @@ def notes_markdown(data, scenes, video, frames=None, words=None):
 def atomic_text(path, content):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     tmp = str(path) + f".{uuid.uuid4().hex}.tmp"
-    with open(tmp, "w") as f:
+    with open(tmp, "w", encoding="utf-8") as f:
         f.write(content)
     os.replace(tmp, path)
 
 
 def read_json(path, default=None):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return json.load(f)
     except (OSError, ValueError):
         return default
@@ -547,7 +552,7 @@ def serve(root, page, feedback, scenes, video, port, open_browser, timeout, word
         server = build_server(root, page, feedback, scenes, video, port, words)
     except OSError:
         server = build_server(root, page, feedback, scenes, video, 0, words)
-    url = f"http://127.0.0.1:{server.server_port}/" + os.path.relpath(page, root)
+    url = f"http://127.0.0.1:{server.server_port}/" + url_path(page, root)
     atomic_text(info_path, json.dumps({"url": url, "pid": os.getpid()}))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     print(f"Review page: {url}\nMedia stays available after Send. Listen with --poll {work}", flush=True)
