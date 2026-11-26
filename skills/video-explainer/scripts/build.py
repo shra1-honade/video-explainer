@@ -402,7 +402,7 @@ def render_chart(v, sid, t0, d, safe_w, safe_h, js, sfx):
         area = f'{path} L {xs[-1]:.1f} {base} L {xs[0]:.1f} {base} Z'
         dur_line = min(1.4, max(0.5, d - 1.0))
         parts.append(f'<path id="{sid}area" d="{area}" style="fill:{CHART_COLORS[0]};fill-opacity:.16"/>')
-        parts.append(f'<path id="{sid}line" d="{path}" pathLength="1" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="7" '
+        parts.append(f'<path id="{sid}line" d="{path}" pathLength="1" fill="none" stroke-linecap="butt" stroke-linejoin="round" stroke-width="7" '
                      f'style="stroke:{CHART_COLORS[0]};stroke-dasharray:1;stroke-dashoffset:1"/>')
         js.append(f'gsap.set("#{sid}area", {{ autoAlpha: 0 }}); tl.to("#{sid}area", {{ autoAlpha: 1, duration: {dur_line:.3f}, ease: "none" }}, {t_start:.3f});')
         js.append(f'gsap.set("#{sid}line", {{ strokeDashoffset: 1 }}); tl.to("#{sid}line", {{ strokeDashoffset: 0, duration: {dur_line:.3f}, ease: "power1.inOut" }}, {t_start:.3f});')
@@ -460,6 +460,18 @@ def render_chart(v, sid, t0, d, safe_w, safe_h, js, sfx):
         js.append(f'gsap.set("#{sid}csub", {{ autoAlpha: 0, y: 14 }}); tl.to("#{sid}csub", {{ autoAlpha: 1, y: 0, duration: .35, ease: "power2.out" }}, {t0 + .5:.3f});')
     return (f'<div class="stage">{title}<svg id="{sid}svg" width="{VW}" height="{VH}" viewBox="0 0 {VW} {VH}" style="overflow:visible" data-layout-allow-overflow>'
             f'{"".join(parts)}</svg>{sub}</div>')
+
+
+def ambient_orb_js(k, dur):
+    """Background glow drift: one slow pass at ambient 1, a looping back-and-forth sweep above that (0 holds it still)."""
+    if k <= 0:
+        return ""
+    if k == 1:
+        return f'tl.fromTo("#bg-orb", {{ x: -42, y: -18, scale: 0.95 }}, {{ x: 42, y: 18, scale: 1.07, duration: {dur}, ease: "sine.inOut" }}, 0);'
+    period = 4.0
+    reps = max(0, math.ceil(dur / period) - 1)
+    return (f'tl.fromTo("#bg-orb", {{ x: {-90 * k:.0f}, y: {-40 * k:.0f}, scale: 0.9 }}, '
+            f'{{ x: {90 * k:.0f}, y: {40 * k:.0f}, scale: 1.12, duration: {period}, ease: "sine.inOut", repeat: {reps}, yoyo: true }}, 0);')
 
 
 def apply_motion(lines, m):
@@ -1028,6 +1040,8 @@ def build(project, style_arg=None):
         em=css_color(cs.get("emphasis") or th["accent"]),
         em_color=css_color(cs.get("emphasis_color") or "#FFFFFF"),
         orb_display="none" if style.get("bg_orb") in (False, "off") else "block",
+        orb_alpha=min(34, round(13 * max(1.0, motion_cfg["ambient"] ** 0.5))),
+        orb_js=ambient_orb_js(motion_cfg["ambient"], dur),
         cap_max_w=int(W * (0.86 if portrait else 0.78)),
         w_title=th.get("title_weight", 800),
         w_body=th.get("body_weight", 500),
@@ -1071,7 +1085,7 @@ PAGE = """<!DOCTYPE html>
 html, body {{ margin: 0; width: 100%; height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: Fbody, sans-serif; }}
 #root {{ position: relative; width: {W}px; height: {H}px; overflow: hidden; background: var(--bg); }}
 #bg-world {{ position: absolute; inset: 0; overflow: hidden; pointer-events: none; }}
-#bg-orb {{ display: {orb_display}; position: absolute; left: 14%; top: 10%; width: 72%; height: 68%; border-radius: 50%; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 13%, rgba(0,0,0,0)), rgba(0,0,0,0) 70%); }}
+#bg-orb {{ display: {orb_display}; position: absolute; left: 14%; top: 10%; width: 72%; height: 68%; border-radius: 50%; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) {orb_alpha}%, rgba(0,0,0,0)), rgba(0,0,0,0) 70%); }}
 .scene {{ position: absolute; inset: 0; background: transparent; }}
 .stage {{ position: absolute; inset: 0; padding: {safe_top}px {safe_x}px {safe_bottom}px {safe_x}px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; box-sizing: border-box; }}
 .sec-head {{ font: {w_title} calc(50px * {scale})/1.15 Ftitle, sans-serif; color: var(--text); letter-spacing: -0.02em; text-align: center; }}
@@ -1180,7 +1194,7 @@ function countUp(sel, to, dec, pre, suf, t, d) {{
     onUpdate: () => {{ el.textContent = pre + o.v.toLocaleString("en-US", {{ minimumFractionDigits: dec, maximumFractionDigits: dec }}) + suf; }} }}, t);
   tl.fromTo(sel, {{ scale: .92 }}, {{ scale: 1, duration: .48, ease: "back.out(1.5)", immediateRender: false }}, t);
 }}
-tl.fromTo("#bg-orb", {{ x: -42, y: -18, scale: 0.95 }}, {{ x: 42, y: 18, scale: 1.07, duration: {dur}, ease: "sine.inOut" }}, 0);
+{orb_js}
 {script}
 tl.to({{}}, {{ duration: {dur} }}, 0);
 window.__timelines["explainer"] = tl;

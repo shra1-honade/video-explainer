@@ -257,6 +257,13 @@ Captions: off
             with self.assertRaises(SystemExit) as cm:
                 common.parse_script(md)
             self.assertIn("line 5", str(cm.exception))
+        self.assertEqual(common.resolve_motion({"settings": {}}, {"motion": {"ambient": 3}})["ambient"], 3.0)
+        self.assertEqual(common.resolve_motion({"settings": {"motion": ("lively", 1)}})["ambient"], 5.0)
+        with self.assertRaises(SystemExit):
+            common.resolve_motion({"settings": {}}, {"motion": {"ambient": 99}})
+        self.assertEqual(build.ambient_orb_js(0, 10), "")
+        self.assertIn("repeat:", build.ambient_orb_js(5, 50))
+        self.assertNotIn("repeat", build.ambient_orb_js(1, 50))
         line = 'gsap.set("#s01h", { autoAlpha: 0, y: 34 }); tl.to("#s01h", { autoAlpha: 1, y: 0, duration: .48, ease: "power3.out" }, 0.120);'
         self.assertEqual(build.apply_motion([line], common.MOTION_DEFAULT), [line])
         out = build.apply_motion([line], {"ease_out": "back.out(1.6)", "slide_distance": 0.5, "duration_scale": 2.0})[0]

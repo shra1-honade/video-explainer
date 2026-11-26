@@ -82,7 +82,7 @@ CHART_KINDS = ("bar", "line", "pie")
 CHART_ALIASES = {"column": "bar", "columns": "bar", "bars": "bar", "donut": "pie", "trend": "line"}
 TRANSITIONS = ("cut", "motion", "fade", "zoom", "wipe")
 TRANSITION_ALIASES = {"slide": "motion", "push": "motion", "dissolve": "fade", "crossfade": "fade", "none": "cut"}
-MOTION_DEFAULT = {"ease_out": "power3.out", "slide_distance": 1.0, "duration_scale": 1.0}
+MOTION_DEFAULT = {"ease_out": "power3.out", "slide_distance": 1.0, "duration_scale": 1.0, "ambient": 1.0}
 MOTION_PRESETS = {
     "default": dict(MOTION_DEFAULT),
     "snappy": {"ease_out": "power4.out", "slide_distance": 0.7, "duration_scale": 0.7},
@@ -90,6 +90,7 @@ MOTION_PRESETS = {
     "bouncy": {"ease_out": "back.out(1.6)", "slide_distance": 1.0, "duration_scale": 1.1},
     "calm": {"ease_out": "power1.out", "slide_distance": 1.6, "duration_scale": 1.6},
     "minimal": {"ease_out": "power1.out", "slide_distance": 0.0, "duration_scale": 1.0},
+    "lively": {"ease_out": "power3.out", "slide_distance": 1.0, "duration_scale": 1.0, "ambient": 5.0},
 }
 PRESET_STYLES = ("default", "paper", "blueprint", "sunset", "neon", "ink", "forest", "pastel")
 SKILL_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -615,13 +616,13 @@ def resolve_motion(script_data, style=None):
                     if not isinstance(val, str) or not re.fullmatch(r"[A-Za-z0-9_.(), -]{1,40}", val):
                         die(f"{where}: motion.ease_out must be a GSAP ease name like 'power3.out', got {val!r}")
                     cfg[key] = val.strip()
-                elif key in ("slide_distance", "duration_scale"):
-                    lo, hi = (0.0, 4.0) if key == "slide_distance" else (0.25, 3.0)
+                elif key in ("slide_distance", "duration_scale", "ambient"):
+                    lo, hi = {"slide_distance": (0.0, 4.0), "duration_scale": (0.25, 3.0), "ambient": (0.0, 8.0)}[key]
                     if isinstance(val, bool) or not isinstance(val, (int, float)) or not lo <= val <= hi:
                         die(f"{where}: motion.{key} must be a number from {lo} to {hi}, got {val!r}")
                     cfg[key] = float(val)
                 else:
-                    die(f"{where}: unknown motion key '{key}' (use preset, ease_out, slide_distance, duration_scale)")
+                    die(f"{where}: unknown motion key '{key}' (use preset, ease_out, slide_distance, duration_scale, ambient)")
         else:
             die(f"{where}: motion must be a preset name or an object")
 
