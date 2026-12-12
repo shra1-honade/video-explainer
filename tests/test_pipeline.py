@@ -870,6 +870,43 @@ Sound effects: subtle
             self._run_py("qa.py", three_proj)
             self.assertIn("(10/10 checks)", read_text(os.path.join(three_proj, "work", "qa", "report.md")))
 
+    def test_capture_flow_clicks_crops_and_marks(self):
+        page = (
+            "<!doctype html><body style='margin:0;font-family:sans-serif'>"
+            "<div class='cookie' style='position:fixed;top:0;left:0;right:0;height:80px;background:red'>cookies</div>"
+            "<form id='f' style='margin:200px;width:300px' onsubmit=\"event.preventDefault();"
+            "f.style.display='none';done.style.display='block'\">"
+            "<input id='email'><button>Continue</button></form>"
+            "<div id='done' style='display:none;margin:200px;width:400px;height:160px;background:#0a7'>"
+            "<button id='approve' style='margin:40px;width:120px;height:50px'>Approve</button></div></body>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            html = os.path.join(tmp, "app.html")
+            write_text(html, page)
+            flow = os.path.join(tmp, "flow.json")
+            write_text(flow, json.dumps({
+                "url": "file://" + html, "viewport": [1000, 700], "proxy": False, "hide": [".cookie"],
+                "steps": [
+                    {"type": ["#email", "maya@example.com"]},
+                    {"click": "text=Continue"},
+                    {"wait": "#approve"},
+                    {"shot": "approve", "crop": "#done", "pad": 0, "mark": ["#approve"]},
+                    {"shot": "full"},
+                ],
+            }))
+            out = os.path.join(tmp, "caps")
+            self._run_py("capture.py", "--flow", flow, out)
+            manifest = json.loads(read_text(os.path.join(out, "flow.json")))
+            shot, full = manifest["shots"]
+            self.assertEqual(shot["size"], [800, 320])
+            self.assertEqual(shot["marks"]["#approve"]["cx"], 2 * (40 + 60))
+            self.assertEqual(shot["marks"]["#approve"]["cy"], 2 * (40 + 25))
+            self.assertEqual(full["size"], [2000, 1400])
+            from PIL import Image
+            self.assertEqual(list(Image.open(os.path.join(out, "approve.png")).size), shot["size"])
+            # The hidden cookie bar must not appear at the top of the full shot.
+            self.assertNotEqual(Image.open(os.path.join(out, "full.png")).convert("RGB").getpixel((40, 40)), (255, 0, 0))
+
     def test_docs_have_zero_em_dashes(self):
         for rel in (
             "README.md",
