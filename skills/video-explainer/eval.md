@@ -19,16 +19,17 @@ Skip this section for `Story: explainer`.
 8. Does the walkthrough show one workflow on real product UI or footage (no mocked features), with every step framed as a customer benefit rather than a feature name?
 9. Is every metric, logo, customer name, and quote real, sourced, and cleared by the user, with zero `[PLACEHOLDER]` text left?
 10. Does the video end on a single, readable call to action (logo, one line, URL) held for at least 3 seconds?
+11. Does the film vary color fields, shot rhythm, and type scale (hard cuts through the stakes, a held beat before the reveal, big type at the hook, payoff, and CTA) instead of one camera move over one backdrop, with music that lifts at the reveal?
 
 ## Visual craft and audio
 
-11. Does the render match the chosen `Mode` (`motion`, `illustrated`, or `3d`) with full-frame visuals (60 to 85% of viewport) that visibly transform every 2 to 3 seconds?
-12. Did a fresh-eyes check of the contact sheet and opening find no slide-like frames, no clip-art look, and a striking first 15 seconds?
-13. Are all on-screen labels short (1 to 4 words), high-contrast, camera-facing in `3d`, and positioned above the bottom caption band?
-14. Were all downloaded or captured images and clips inspected for sharpness, attribution, and clean framing?
+12. Does the render match the chosen `Mode` (`motion`, `illustrated`, or `3d`) with full-frame visuals (60 to 85% of viewport) that visibly transform every 2 to 3 seconds?
+13. Did a fresh-eyes check of the contact sheet and opening find no slide-like frames, no clip-art look, and a striking first 15 seconds?
+14. Are all on-screen labels short (1 to 4 words), high-contrast, camera-facing in `3d`, and positioned above the bottom caption band?
+15. Were all downloaded or captured images and clips inspected for sharpness, attribution, and clean framing?
 
 ## QA and review
 
-15. Does `qa.py` pass all `10/10` checks (`duration_cap`, `motion_liveliness`, loudness, sync, black frames, and `hyperframes check` with `errors=0`)?
-16. Did you inspect `work/qa/contact.jpg` and `work/qa/opening.jpg` to confirm zero whiteouts, clipped text, broken media, or frozen stretches?
-17. Were all browser review notes applied and acknowledged before the final render, and did you ask the user to listen for voice pacing and music balance?
+16. Does `qa.py` pass all `10/10` checks (`duration_cap`, `motion_liveliness`, loudness, sync, black frames, and `hyperframes check` with `errors=0`)?
+17. Did you inspect `work/qa/contact.jpg` and `work/qa/opening.jpg` to confirm zero whiteouts, clipped text, broken media, or frozen stretches?
+18. Were all browser review notes applied and acknowledged before the final render, and did you ask the user to listen for voice pacing and music balance?

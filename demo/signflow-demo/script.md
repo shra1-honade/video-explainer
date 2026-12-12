@@ -7,7 +7,8 @@ Audience: customer
 Voice: kokoro:af_heart
 Voice speed: 0.92
 Captions: auto
-Music: synth:warm
+Music: media/music.wav
+Music level: -17
 Sound effects: on
 
 ## Brief
@@ -40,15 +41,19 @@ Sound effects: on
 | s08 | 43.47 | 48.00 | graphic: graphics/world.html | CTA end card |
 
 ## Sound
-- @s01:six: impact 0.6
-- @s02:missing: tap 0.6
-- @s03:sign[-0.70]: riser 0.6
+- @s01:six: impact 0.8
+- @s02:clipboards: pop 0.7
+- @s02:voicemails: pop 0.7
+- @s02:swears: tap 0.6
+- @s02:missing: impact 0.8
+- @s02:slips: whoosh 0.7 pan=0.6
 - @s03:sign: impact 0.7
 - @s04:drops: whoosh 0.5
 - @s05:tap: pop 0.6
+- @s06:files: whoosh 0.5
 - @s06:green: chime 0.6
 - @s07:92: shimmer 0.7
-- @s08:Start: chime 0.5
+- @s08:start: chime 0.5
 
 ## Caption fixes
 - Sign Flow -> SignFlow

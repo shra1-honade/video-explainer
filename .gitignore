@@ -8,3 +8,4 @@ __pycache__/
 demo/*/hf/
 demo/*/work/
 demo/*/renders/
+demo/*/media/music.wav
