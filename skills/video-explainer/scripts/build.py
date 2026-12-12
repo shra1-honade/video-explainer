@@ -10,6 +10,7 @@ from sfx import resolve_cue_time, synth_ambient_score, synth_cue
 
 SR = 48000
 THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
+THREE_NPM = "https://registry.npmjs.org/three/-/three-0.149.0.tgz"
 THREE_CACHE = os.path.expanduser("~/.cache/video-explainer/vendor/three.min.js")
 GSAP_VERSION = "3.14.2"
 GSAP_CDN = f"https://cdn.jsdelivr.net/npm/gsap@{GSAP_VERSION}/dist/gsap.min.js"
@@ -315,51 +316,42 @@ def prep_page(vis, dur, out, pw, ph):
     ])
 
 
+def _fetch_vendor(cache, cdn_url, npm_tgz, member, min_bytes):
+    """Cache a JS library locally: jsDelivr first, then the npm registry tarball. Returns True when cached."""
+    if os.path.isfile(cache) and os.path.getsize(cache) >= min_bytes:
+        return True
+    data = None
+    try:
+        with urllib.request.urlopen(cdn_url, timeout=15) as resp:
+            data = resp.read()
+    except Exception:
+        pass
+    if not data or len(data) < min_bytes:
+        data = None
+        try:
+            with urllib.request.urlopen(npm_tgz, timeout=60) as resp:
+                tgz = resp.read()
+            with tarfile.open(fileobj=io.BytesIO(tgz), mode="r:gz") as tf:
+                data = tf.extractfile(member).read()
+        except Exception:
+            data = None
+    if not data or len(data) < min_bytes:
+        return False
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    tmp = cache + ".part"
+    open(tmp, "wb").write(data)
+    os.replace(tmp, cache)
+    return True
+
+
 def _ensure_three_script_src(A):
     dst = os.path.join(A, "three.min.js")
     if os.path.isfile(dst):
         return "../assets/three.min.js"
-    if not os.path.isfile(THREE_CACHE):
-        try:
-            os.makedirs(os.path.dirname(THREE_CACHE), exist_ok=True)
-            with urllib.request.urlopen(THREE_CDN, timeout=15) as resp:
-                data = resp.read()
-            if len(data) > 100_000:
-                open(THREE_CACHE, "wb").write(data)
-        except Exception:
-            pass
-    if os.path.isfile(THREE_CACHE):
+    if _fetch_vendor(THREE_CACHE, THREE_CDN, THREE_NPM, "package/build/three.min.js", 100_000):
         shutil.copy2(THREE_CACHE, dst)
         return "../assets/three.min.js"
     return THREE_CDN
-
-
-def _fetch_gsap():
-    """Cache gsap locally (jsDelivr, then the npm registry tarball) so renders work offline or behind firewalls."""
-    if os.path.isfile(GSAP_CACHE):
-        return True
-    data = None
-    try:
-        with urllib.request.urlopen(GSAP_CDN, timeout=15) as resp:
-            data = resp.read()
-    except Exception:
-        pass
-    if not data or len(data) < 50_000:
-        data = None
-        try:
-            with urllib.request.urlopen(GSAP_NPM, timeout=30) as resp:
-                tgz = resp.read()
-            with tarfile.open(fileobj=io.BytesIO(tgz), mode="r:gz") as tf:
-                data = tf.extractfile("package/dist/gsap.min.js").read()
-        except Exception:
-            data = None
-    if not data or len(data) < 50_000:
-        return False
-    os.makedirs(os.path.dirname(GSAP_CACHE), exist_ok=True)
-    tmp = GSAP_CACHE + ".part"
-    open(tmp, "wb").write(data)
-    os.replace(tmp, GSAP_CACHE)
-    return True
 
 
 def _ensure_gsap(A):
@@ -367,7 +359,7 @@ def _ensure_gsap(A):
     dst = os.path.join(A, "gsap.min.js")
     if os.path.isfile(dst):
         return True
-    if _fetch_gsap():
+    if _fetch_vendor(GSAP_CACHE, GSAP_CDN, GSAP_NPM, "package/dist/gsap.min.js", 50_000):
         shutil.copy2(GSAP_CACHE, dst)
         return True
     return False
