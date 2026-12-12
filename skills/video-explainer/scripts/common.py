@@ -55,7 +55,7 @@ MODE_ALIASES = {
     "studio 3d": "3d",
     "threejs": "3d",
 }
-AUDIENCES = ("general", "eli5", "technical")
+AUDIENCES = ("general", "eli5", "technical", "customer")
 AUDIENCE_ALIASES = {
     "general": "general",
     "smart adult": "general",
@@ -67,6 +67,31 @@ AUDIENCE_ALIASES = {
     "engineer": "technical",
     "engineers": "technical",
     "engineering": "technical",
+    "customer": "customer",
+    "customers": "customer",
+    "buyer": "customer",
+    "buyers": "customer",
+    "prospect": "customer",
+    "prospects": "customer",
+    "executive": "customer",
+    "executives": "customer",
+    "stakeholder": "customer",
+    "stakeholders": "customer",
+}
+STORIES = ("explainer", "demo", "case study")
+STORY_ALIASES = {
+    "explainer": "explainer",
+    "default": "explainer",
+    "demo": "demo",
+    "customer demo": "demo",
+    "product demo": "demo",
+    "sales demo": "demo",
+    "walkthrough": "demo",
+    "product walkthrough": "demo",
+    "case study": "case study",
+    "customer story": "case study",
+    "success story": "case study",
+    "testimonial": "case study",
 }
 DEFAULT_MAX_DURATION = 120.0
 PRESET_STYLES = ("default", "paper", "blueprint")
@@ -487,6 +512,7 @@ def parse_script(path):
     }
     parsed["mode"] = resolve_mode(parsed)
     parsed["audience"] = resolve_audience(parsed)
+    parsed["story"] = resolve_story(parsed)
     parsed["max_duration"] = resolve_max_duration(parsed)
     return parsed
 
@@ -509,7 +535,7 @@ def resolve_mode(script_data):
 
 
 def resolve_audience(script_data):
-    """Return canonical audience ('general' | 'eli5' | 'technical') from Audience: header (default 'general')."""
+    """Return canonical audience ('general' | 'eli5' | 'technical' | 'customer') from Audience: header (default 'general')."""
     entry = script_data["settings"].get("audience")
     if not entry or not entry[0].strip():
         return "general"
@@ -519,7 +545,22 @@ def resolve_audience(script_data):
         return AUDIENCE_ALIASES[norm]
     die(
         f"script.md line {line_no}: Audience must be one of {', '.join(AUDIENCES)} "
-        f"(or alias 'smart adult', 'engineer'), got '{raw}'"
+        f"(or alias 'smart adult', 'engineer', 'buyer', 'prospect'), got '{raw}'"
+    )
+
+
+def resolve_story(script_data):
+    """Return canonical story arc ('explainer' | 'demo' | 'case study') from Story: header (default 'explainer')."""
+    entry = script_data["settings"].get("story")
+    if not entry or not entry[0].strip():
+        return "explainer"
+    raw, line_no = entry
+    norm = re.sub(r"[\s_-]+", " ", raw.strip().lower())
+    if norm in STORY_ALIASES:
+        return STORY_ALIASES[norm]
+    die(
+        f"script.md line {line_no}: Story must be one of {', '.join(STORIES)} "
+        f"(or alias 'customer demo', 'walkthrough', 'customer story'), got '{raw}'"
     )
 
 

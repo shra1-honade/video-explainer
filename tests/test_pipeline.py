@@ -2,6 +2,8 @@
 import json, os, subprocess, sys, tempfile, unittest
 from unittest import mock
 
+import numpy as np
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS_DIR = os.path.join(REPO_ROOT, "skills", "video-explainer", "scripts")
 sys.path.insert(0, SCRIPTS_DIR)
@@ -150,6 +152,8 @@ Captions: off
                 ("Audience: eli5\nMax duration: 60\n", "eli5", 60.0),
                 ("Audience: technical\nMax duration: 150.5\n", "technical", 150.5),
                 ("Audience: engineer\nMax duration: 180s\n", "technical", 180.0),
+                ("Audience: customer\nMax duration: 90\n", "customer", 90.0),
+                ("Audience: Prospect\n", "customer", 120.0),
             ]
             for hdr, exp_aud, exp_max in cases:
                 write_text(md, f"{hdr}## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
@@ -178,6 +182,26 @@ Captions: off
                 ("Mode: 3D Motion\n", "3d"),
                 ("Mode: 3D Studio\n", "3d"),
             ]
+            story_cases = [
+                ("", "explainer"),
+                ("Story: explainer\n", "explainer"),
+                ("Story: demo\n", "demo"),
+                ("Story: Customer Demo\n", "demo"),
+                ("Story: product-walkthrough\n", "demo"),
+                ("Story: case study\n", "case study"),
+                ("Story: customer_story\n", "case study"),
+            ]
+            for hdr, exp_story in story_cases:
+                write_text(md, f"{hdr}## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
+                parsed = common.parse_script(md)
+                self.assertEqual(parsed["story"], exp_story)
+                self.assertEqual(common.resolve_story(parsed), exp_story)
+
+            write_text(md, "Story: sitcom\n## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
+            with self.assertRaises(SystemExit) as cm_story:
+                common.parse_script(md)
+            self.assertIn("line 1", str(cm_story.exception))
+
             for hdr, exp_mode in mode_cases:
                 write_text(md, f"{hdr}## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
                 parsed = common.parse_script(md)
@@ -293,6 +317,31 @@ Captions: off
             self.assertLessEqual(float(abs(buf).max()), 1.0)
         bed = sfx.synth_ambient_score(3.0, mood="cosmic")
         self.assertEqual(bed.shape, (3 * sfx.SR, 2))
+
+    def test_pulse_score_styles_arc_and_determinism(self):
+        arc = sfx.parse_music_arc("tension@0, drive@s02, drop@s02:iron-0.5, lift@s02:iron, outro@8.0")
+        self.assertEqual([n for n, _ in arc], ["tension", "drive", "drop", "lift", "outro"])
+        self.assertEqual(arc[1][1], "@s02")
+        with self.assertRaises(ValueError):
+            sfx.parse_music_arc("verse@s01")
+        sections = [(0.0, "tension"), (2.0, "drive"), (4.5, "drop"), (5.5, "lift"), (8.0, "outro")]
+        beds = {}
+        for style in sfx.PULSE_STYLES:
+            bed = sfx.synth_pulse_score(9.0, style, sections=sections)
+            self.assertEqual(bed.shape, (9 * sfx.SR, 2))
+            self.assertTrue(np.isfinite(bed).all())
+            self.assertLessEqual(float(abs(bed).max()), 1.0)
+            beds[style] = bed
+        # The drop is quieter than the lift
+        def rms(b, a, z):
+            return float(np.sqrt(np.mean(b[int(a * sfx.SR):int(z * sfx.SR)] ** 2)))
+        self.assertLess(rms(beds["drive"], 4.6, 5.3), rms(beds["drive"], 6.0, 7.5))
+        # Deterministic, and styles differ
+        np.testing.assert_array_equal(beds["lofi"], sfx.synth_pulse_score(9.0, "lofi", sections=sections))
+        self.assertFalse(np.allclose(beds["drive"], beds["piano"]))
+        self.assertEqual(sfx.synth_pulse_score(6.0, "tech", bpm=100).shape, (6 * sfx.SR, 2))
+        with self.assertRaises(ValueError):
+            sfx.synth_pulse_score(3.0, "polka")
 
     def test_stage_js_exports_drift_and_stage_css_classes(self):
         stage_js_path = os.path.join(REPO_ROOT, "skills", "video-explainer", "assets", "stage.js")
@@ -820,6 +869,43 @@ Sound effects: subtle
             self.assertIn("../assets/studio3d.js", three_html)
             self._run_py("qa.py", three_proj)
             self.assertIn("(10/10 checks)", read_text(os.path.join(three_proj, "work", "qa", "report.md")))
+
+    def test_capture_flow_clicks_crops_and_marks(self):
+        page = (
+            "<!doctype html><body style='margin:0;font-family:sans-serif'>"
+            "<div class='cookie' style='position:fixed;top:0;left:0;right:0;height:80px;background:red'>cookies</div>"
+            "<form id='f' style='margin:200px;width:300px' onsubmit=\"event.preventDefault();"
+            "f.style.display='none';done.style.display='block'\">"
+            "<input id='email'><button>Continue</button></form>"
+            "<div id='done' style='display:none;margin:200px;width:400px;height:160px;background:#0a7'>"
+            "<button id='approve' style='margin:40px;width:120px;height:50px'>Approve</button></div></body>"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            html = os.path.join(tmp, "app.html")
+            write_text(html, page)
+            flow = os.path.join(tmp, "flow.json")
+            write_text(flow, json.dumps({
+                "url": "file://" + html, "viewport": [1000, 700], "proxy": False, "hide": [".cookie"],
+                "steps": [
+                    {"type": ["#email", "maya@example.com"]},
+                    {"click": "text=Continue"},
+                    {"wait": "#approve"},
+                    {"shot": "approve", "crop": "#done", "pad": 0, "mark": ["#approve"]},
+                    {"shot": "full"},
+                ],
+            }))
+            out = os.path.join(tmp, "caps")
+            self._run_py("capture.py", "--flow", flow, out)
+            manifest = json.loads(read_text(os.path.join(out, "flow.json")))
+            shot, full = manifest["shots"]
+            self.assertEqual(shot["size"], [800, 320])
+            self.assertEqual(shot["marks"]["#approve"]["cx"], 2 * (40 + 60))
+            self.assertEqual(shot["marks"]["#approve"]["cy"], 2 * (40 + 25))
+            self.assertEqual(full["size"], [2000, 1400])
+            from PIL import Image
+            self.assertEqual(list(Image.open(os.path.join(out, "approve.png")).size), shot["size"])
+            # The hidden cookie bar must not appear at the top of the full shot.
+            self.assertNotEqual(Image.open(os.path.join(out, "full.png")).convert("RGB").getpixel((40, 40)), (255, 0, 0))
 
     def test_docs_have_zero_em_dashes(self):
         for rel in (

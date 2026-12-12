@@ -22,6 +22,12 @@ Here's `/video-explainer how do black holes form` in each style:
 
 https://github.com/user-attachments/assets/9f5af6b1-1698-420e-9c82-cc5fdcdd3133
 
+Beyond explainers, it tells **customer demo stories**. Point it at your product (a URL, screenshots, or a screen recording) and it builds a narrated story: a named customer feels the pain, your product is the turning point, one real workflow plays out on your actual UI (captured by clicking through your live product, with the camera aimed at each control used), the payoff lands with a sourced proof number, and the video ends on your call to action. Ask for a `case study` to tell a real customer's before-and-after instead.
+
+```text
+/video-explainer make a 60s customer demo of our scheduling app for clinic managers
+```
+
 The skill can also add the following automatically:
 
 - **Captions** that match the voiceover word for word, or none if you turn them off.

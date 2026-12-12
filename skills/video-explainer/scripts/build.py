@@ -1,16 +1,21 @@
 """Build script.md into the HyperFrames project (PROJECT/hf) that render.py renders.
 Supports 16:9 (default), 9:16, and 1:1, visual modes (motion, illustrated, 3d), optional voiceover,
 optional music/SFX, captions, built-in primitives, webpage/receipt captures, and bespoke graphics."""
-import hashlib, html, json, os, re, shutil, subprocess, urllib.request
+import hashlib, html, io, json, os, re, shutil, subprocess, tarfile, urllib.request
 
 import numpy as np
 from common import (FPS, SKILL_DIR, captions_enabled, die, frames, load_style, parse_script, probe,
                     project_paths, resolve_aspect, resolve_voice, run, setting, validate_scenes)
-from sfx import resolve_cue_time, synth_ambient_score, synth_cue
+from sfx import PULSE_STYLES, parse_music_arc, resolve_cue_time, synth_ambient_score, synth_cue, synth_pulse_score
 
 SR = 48000
 THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
+THREE_NPM = "https://registry.npmjs.org/three/-/three-0.149.0.tgz"
 THREE_CACHE = os.path.expanduser("~/.cache/video-explainer/vendor/three.min.js")
+GSAP_VERSION = "3.14.2"
+GSAP_CDN = f"https://cdn.jsdelivr.net/npm/gsap@{GSAP_VERSION}/dist/gsap.min.js"
+GSAP_NPM = f"https://registry.npmjs.org/gsap/-/gsap-{GSAP_VERSION}.tgz"
+GSAP_CACHE = os.path.expanduser(f"~/.cache/video-explainer/vendor/gsap-{GSAP_VERSION}.min.js")
 EASE = "(3*pow(min(t/{d},1),2)-2*pow(min(t/{d},1),3))"   # smoothstep for page drift
 
 
@@ -168,7 +173,11 @@ def mix_audio(narration_wav, has_voice, music, level_db, duration, out_wav, lift
             voice *= min(10 ** ((-14 - v) / 20), 8.0)
             mix += voice
 
-    if music:
+    if isinstance(music, str) and not music.strip():
+        music = None
+    if music is not None and isinstance(music, np.ndarray):
+        bed = fit_length(np.array(music, dtype=np.float64), n)
+    if music is not None and not isinstance(music, np.ndarray):
         m_low = music.lower()
         if m_low == "auto" or m_low.startswith("synth"):
             mood = music.split(":", 1)[1].strip() if ":" in music else "cosmic"
@@ -178,6 +187,7 @@ def mix_audio(narration_wav, has_voice, music, level_db, duration, out_wav, lift
             while 0 < len(bed) < n:
                 bed = np.vstack([bed, bed])
             bed = fit_length(bed, n)
+    if music is not None:
         b = lufs(bed)
         if b > -60:
             target_lufs = (-14 + level_db) if has_voice else level_db
@@ -311,23 +321,53 @@ def prep_page(vis, dur, out, pw, ph):
     ])
 
 
+def _fetch_vendor(cache, cdn_url, npm_tgz, member, min_bytes):
+    """Cache a JS library locally: jsDelivr first, then the npm registry tarball. Returns True when cached."""
+    if os.path.isfile(cache) and os.path.getsize(cache) >= min_bytes:
+        return True
+    data = None
+    try:
+        with urllib.request.urlopen(cdn_url, timeout=15) as resp:
+            data = resp.read()
+    except Exception:
+        pass
+    if not data or len(data) < min_bytes:
+        data = None
+        try:
+            with urllib.request.urlopen(npm_tgz, timeout=60) as resp:
+                tgz = resp.read()
+            with tarfile.open(fileobj=io.BytesIO(tgz), mode="r:gz") as tf:
+                data = tf.extractfile(member).read()
+        except Exception:
+            data = None
+    if not data or len(data) < min_bytes:
+        return False
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    tmp = cache + ".part"
+    open(tmp, "wb").write(data)
+    os.replace(tmp, cache)
+    return True
+
+
 def _ensure_three_script_src(A):
     dst = os.path.join(A, "three.min.js")
     if os.path.isfile(dst):
         return "../assets/three.min.js"
-    if not os.path.isfile(THREE_CACHE):
-        try:
-            os.makedirs(os.path.dirname(THREE_CACHE), exist_ok=True)
-            with urllib.request.urlopen(THREE_CDN, timeout=15) as resp:
-                data = resp.read()
-            if len(data) > 100_000:
-                open(THREE_CACHE, "wb").write(data)
-        except Exception:
-            pass
-    if os.path.isfile(THREE_CACHE):
+    if _fetch_vendor(THREE_CACHE, THREE_CDN, THREE_NPM, "package/build/three.min.js", 100_000):
         shutil.copy2(THREE_CACHE, dst)
         return "../assets/three.min.js"
     return THREE_CDN
+
+
+def _ensure_gsap(A):
+    """Copy cached gsap into hf/assets/. Returns True when the local copy is available, else callers use GSAP_CDN."""
+    dst = os.path.join(A, "gsap.min.js")
+    if os.path.isfile(dst):
+        return True
+    if _fetch_vendor(GSAP_CACHE, GSAP_CDN, GSAP_NPM, "package/dist/gsap.min.js", 50_000):
+        shutil.copy2(GSAP_CACHE, dst)
+        return True
+    return False
 
 
 def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev_card, js, sfx, visual_mode="motion"):
@@ -354,7 +394,7 @@ def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev
         if uses_stage and "stage.js" not in text:
             inject_parts.extend([
                 '<link rel="stylesheet" href="../assets/stage.css">',
-                '<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>',
+                f'<script src="{"../assets/gsap.min.js" if _ensure_gsap(A) else GSAP_CDN}"></script>',
                 '<script src="../assets/explainer-data.js"></script>',
                 '<script src="../assets/stage.js"></script>',
             ])
@@ -637,6 +677,7 @@ def build(project, style_arg=None):
         "duration": round(dur, 4),
         "mode": script["mode"],
         "audience": script["audience"],
+        "story": script["story"],
         "scenes": [{"id": s["id"], "start": s["start"], "end": s["end"]} for s in scenes],
         "words": words,
     }
@@ -791,6 +832,20 @@ def build(project, style_arg=None):
         m_low = music.strip().lower()
         if m_low == "auto" or m_low.startswith("synth"):
             music = music.strip()
+        elif m_low == "pulse" or m_low.startswith("pulse:"):
+            style_name = m_low.split(":", 1)[1].strip() if ":" in m_low else "drive"
+            if style_name not in PULSE_STYLES:
+                die(f"Music: pulse style must be one of {', '.join(PULSE_STYLES)}, got '{style_name}'")
+            tempo_raw = setting(script, "music tempo")
+            bpm = float(re.findall(r"[\d.]+", tempo_raw)[0]) if tempo_raw and re.findall(r"[\d.]+", tempo_raw) else None
+            if bpm is not None and not 50 <= bpm <= 180:
+                die(f"Music tempo must be 50 to 180 BPM, got {bpm:g}")
+            try:
+                arc = parse_music_arc(setting(script, "music arc", ""))
+            except ValueError as err:
+                die(f"script.md: {err}")
+            sections = [(resolve_cue_time(anchor, scenes, words, dur), name) for name, anchor in arc]
+            music = synth_pulse_score(dur, style_name, bpm, sections, sr=SR)
         else:
             music = music if os.path.isabs(music) else os.path.join(paths["root"], music)
             if not os.path.isfile(music):
@@ -824,6 +879,7 @@ def build(project, style_arg=None):
 
     scale_css = "0.78" if portrait else ("0.84" if square else "1")
     page = PAGE.format(
+        gsap_src="assets/gsap.min.js" if _ensure_gsap(A) else GSAP_CDN,
         dur=f"{(total - 0.25) / FPS:.4f}",
         W=W, H=H, faces=face_css,
         bg=css_color(th["background"]),
@@ -863,7 +919,7 @@ def build(project, style_arg=None):
 PAGE = """<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>Explainer</title>
 <link rel="stylesheet" href="assets/stage.css">
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<script src="{gsap_src}"></script>
 <script src="assets/explainer-data.js"></script>
 <script src="assets/stage.js"></script>
 <style>

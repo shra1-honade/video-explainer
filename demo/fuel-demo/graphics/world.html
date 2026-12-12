@@ -1,0 +1,313 @@
+<template id="world-tpl">
+  <div data-composition-id="world-comp" data-width="1920" data-height="1080" data-duration="39.83">
+    <style>
+      @font-face { font-family: "BC"; src: url("../assets/media/barlow-condensed-latin-800-italic.woff2"); font-weight: 800; font-style: italic; }
+      @font-face { font-family: "BC"; src: url("../assets/media/barlow-condensed-latin-800-normal.woff2"); font-weight: 800; font-style: normal; }
+      @font-face { font-family: "BC"; src: url("../assets/media/barlow-condensed-latin-700-normal.woff2"); font-weight: 700; font-style: normal; }
+      .bc { font-family: "BC", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; }
+      .ab { position: absolute; }
+      .pitch { position: absolute; left: -1400px; top: -700px; width: 6600px; height: 1500px;
+        background: repeating-linear-gradient(90deg, #F4F7F0 0 160px, #ECF2E6 160px 320px); }
+      .ink { color: #111827; }
+      .grn { color: #15803D; }
+      /* broadcast score bug (HUD, outside the camera) */
+      #bug { position: absolute; right: 48px; top: 40px; display: flex; align-items: stretch; height: 74px; border-radius: 10px; overflow: hidden;
+        box-shadow: 0 12px 30px rgba(17, 24, 39, .25); font: 700 40px/74px "BC", sans-serif; }
+      #bug > div { padding: 0 20px; white-space: nowrap; }
+      #bug .live { background: #FBBF24; color: #111827; display: flex; align-items: center; gap: 10px; }
+      #bug .live i { width: 14px; height: 14px; border-radius: 50%; background: #B91C1C; display: block; }
+      #bug .nm { background: #111827; color: #FFFFFF; }
+      #bug .sc { background: #15803D; color: #FFFFFF; min-width: 92px; text-align: center; font-weight: 800; }
+      #bug .gl { background: #1F2937; color: #E5E7EB; }
+      #bug .ck { background: #FFFFFF; color: #111827; }
+      /* stinger */
+      #sting { position: absolute; left: 0; top: -60px; width: 2400px; height: 1200px; pointer-events: none; }
+      #sting div { position: absolute; top: 0; height: 1200px; width: 760px; transform: skewX(-18deg); }
+      /* segment A */
+      .clock { font: 800 190px/1 "BC", sans-serif; font-style: italic; letter-spacing: -2px; white-space: nowrap; }
+      .lbl { font: 700 44px/1 "BC", sans-serif; letter-spacing: 3px; color: #374151; white-space: nowrap; }
+      .track { position: absolute; height: 96px; border-radius: 12px; background: #111827; overflow: hidden; }
+      .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, #15803D, #22C55E); }
+      .stamp { position: absolute; padding: 10px 26px; border: 7px solid currentColor; border-radius: 12px; font: 800 86px/1 "BC", sans-serif; font-style: italic; letter-spacing: 2px; white-space: nowrap; }
+      /* standings */
+      .tower-h { position: absolute; height: 78px; background: #111827; color: #FFFFFF; border-radius: 12px 12px 0 0; font: 700 40px/78px "BC", sans-serif; letter-spacing: 2px; padding-left: 28px; white-space: nowrap; }
+      .row { position: absolute; height: 96px; display: flex; align-items: center; background: #FFFFFF; border-bottom: 2px solid #E5E7EB; font: 700 54px/1 "BC", sans-serif; color: #111827; white-space: nowrap; }
+      .row .rk { width: 96px; text-align: center; color: #6B7280; }
+      .row .nm2 { flex: 1; }
+      .row .pv { padding-right: 32px; font-weight: 800; }
+      .row.me { background: #DCFCE7; }
+      .row.me .rk, .row.me .pv { color: #15803D; }
+      .row.gold { background: #FEF3C7; }
+      .row.gold .rk, .row.gold .pv { color: #92400E; }
+      .chip { position: absolute; padding: 14px 26px; border-radius: 999px; background: #FFFFFF; border: 3px solid #111827; font: 700 40px/1 "BC", sans-serif; color: #111827; white-space: nowrap; }
+      /* split screen */
+      .phone { position: absolute; width: 380px; height: 790px; border-radius: 56px; background: #0B0F14; box-shadow: 0 40px 90px rgba(17, 24, 39, .35); }
+      .screen { position: absolute; left: 14px; top: 14px; width: 352px; height: 762px; border-radius: 44px; overflow: hidden; background: #F9FAFB; }
+      #zoom { position: absolute; left: 0; top: 0; width: 352px; height: 762px; transform-origin: 0 0; }
+      #zoom img { position: absolute; left: 0; top: 0; width: 352px; height: 762px; }
+      .tap { position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; border: 5px solid #15803D; background: rgba(34, 197, 94, .28); }
+      .ring-hl { position: absolute; left: 0; top: 0; overflow: visible; }
+      .big { font: 800 280px/0.9 "BC", sans-serif; font-style: italic; color: #111827; white-space: nowrap; }
+      .of { font: 800 96px/1 "BC", sans-serif; font-style: italic; color: #6B7280; white-space: nowrap; }
+      .band { position: absolute; padding: 14px 32px; background: #FBBF24; color: #111827; font: 800 96px/1 "BC", sans-serif; font-style: italic; white-space: nowrap; border-radius: 10px; }
+      .feed { position: absolute; display: flex; align-items: center; gap: 20px; font: 700 54px/1 "BC", sans-serif; color: #111827; white-space: nowrap; }
+      .feed b { background: #15803D; color: #FFFFFF; padding: 8px 18px; border-radius: 10px; font-weight: 800; }
+      .word { font: 800 132px/1 "BC", sans-serif; font-style: italic; color: #111827; white-space: nowrap; letter-spacing: -1px; }
+      /* CTA */
+      .cta { position: absolute; left: 4980px; top: -620px; width: 2240px; height: 1320px; background: radial-gradient(circle at 50% 40%, #15803D 0%, #14532D 70%); }
+      .cta-w { font: 800 150px/1 "BC", sans-serif; font-style: italic; color: #FFFFFF; white-space: nowrap; letter-spacing: -1px; }
+      .cta-t { font: 700 58px/1.15 "BC", sans-serif; color: #DCFCE7; white-space: nowrap; text-align: center; }
+      .url { position: absolute; padding: 18px 40px; border-radius: 999px; background: #FFFFFF; color: #14532D; font: 800 54px/1 "BC", sans-serif; white-space: nowrap; }
+    </style>
+
+    <div class="st-stage" style="background:#F4F7F0">
+      <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam">
+        <div class="pitch" data-layout-ignore></div>
+        <svg class="ab" style="left:-1400px;top:-700px;overflow:visible" width="6600" height="1500" viewBox="-1400 -700 6600 1500" data-layout-ignore>
+          <circle id="cc" cx="0" cy="-20" r="330" fill="none" stroke="#D5E0CC" stroke-width="6" />
+          <line id="hl1" x1="0" y1="-700" x2="0" y2="800" stroke="#D5E0CC" stroke-width="6" />
+          <line id="tl1" x1="-1400" y1="-470" x2="5000" y2="-470" stroke="#D5E0CC" stroke-width="6" />
+          <line id="tl2" x1="-1400" y1="380" x2="5000" y2="380" stroke="#D5E0CC" stroke-width="6" />
+        </svg>
+
+        <!-- A: cold open, the guess vs the real number -->
+        <div id="clock" class="ab clock ink" style="left:-330px;top:-330px;width:660px;text-align:center">7:40 <span class="grn">PM</span></div>
+        <div id="lblGuess" class="ab lbl" style="left:-600px;top:-130px">ARJUN'S GUESS</div>
+        <div id="lblActual" class="ab lbl" style="left:-600px;top:-130px;color:#15803D">ACTUAL</div>
+        <div class="track" style="left:-600px;top:-60px;width:1200px"><div id="fill" class="fill"></div></div>
+        <div id="barNum" class="ab bc" style="left:240px;top:-140px;width:360px;text-align:right;font:800 60px/1 BC,sans-serif;color:#111827">0 / 140 G</div>
+        <div id="hitIt" class="stamp" style="left:-150px;top:90px;color:#15803D" data-layout-allow-overlap>GOAL HIT?</div>
+        <div id="half" class="stamp" style="left:-130px;top:90px;color:#B45309" data-layout-allow-overlap>HALF.</div>
+
+        <!-- B: standings tower -->
+        <div id="legday" class="chip" style="left:2380px;top:-330px">LEG DAY &#10003; 7:00 AM</div>
+        <div id="towH" class="tower-h" style="left:1500px;top:-340px;width:812px">STANDINGS &middot; GYM BUDDIES &middot; TODAY</div>
+        <div id="r1" class="row" style="left:1500px;top:-262px;width:840px"><span class="rk">1</span><span class="nm2">PRIYA S</span><span class="pv"><span id="v1">0</span> G</span></div>
+        <div id="r2" class="row" style="left:1500px;top:-166px;width:840px"><span class="rk">2</span><span class="nm2">ROHAN K</span><span class="pv"><span id="v2">0</span> G</span></div>
+        <div id="r3" class="row me" style="left:1500px;top:-70px;width:840px"><span class="rk">3</span><span class="nm2">ARJUN M</span><span class="pv"><span id="v3">0</span> G</span></div>
+        <div id="r4" class="row" style="left:1500px;top:26px;width:840px"><span class="rk">4</span><span class="nm2">MEERA J</span><span class="pv"><span id="v4">0</span> G</span></div>
+        <div id="r5" class="row" style="left:1500px;top:122px;width:840px"><span class="rk">5</span><span class="nm2">KABIR D</span><span class="pv"><span id="v5">0</span> G</span></div>
+        <div id="stG" class="stamp" style="left:2390px;top:-110px;color:#B45309;font-size:64px;transform:rotate(-6deg)" data-layout-allow-overlap>GUESSING</div>
+        <div id="stA" class="stamp" style="left:2440px;top:-5px;color:#B91C1C;font-size:64px;transform:rotate(5deg)" data-layout-allow-overlap>AGAIN</div>
+
+        <!-- C: split screen with the real app -->
+        <div id="phone" class="phone" style="left:3210px;top:-461px">
+          <div class="screen">
+            <div id="zoom">
+              <img id="i1" src="../assets/media/02-dash-before.png" alt="">
+              <img id="i2" src="../assets/media/03-log.png" alt="">
+              <img id="i3" src="../assets/media/04-log-dinner.png" alt="">
+              <img id="i4" src="../assets/media/05-added-chicken.png" alt="">
+              <img id="i5" src="../assets/media/06-added-yogurt.png" alt="">
+              <img id="i6" src="../assets/media/07-dash-after.png" alt="">
+              <img id="i7" src="../assets/media/01-leader-before.png" alt="">
+              <img id="i8" src="../assets/media/08-leader-after.png" alt="">
+              <svg class="ring-hl" width="352" height="762" data-layout-ignore>
+                <circle id="ringHl" cx="73" cy="217" r="49" fill="none" stroke="#FBBF24" stroke-width="7" />
+                <circle id="ringHl2" cx="73" cy="217" r="49" fill="none" stroke="#FBBF24" stroke-width="7" />
+              </svg>
+              <div id="t1" class="tap" style="left:118px;top:733px" data-layout-allow-overlap></div>
+              <div id="t2" class="tap" style="left:266px;top:236px" data-layout-allow-overlap></div>
+              <div id="t3" class="tap" style="left:66px;top:363px" data-layout-allow-overlap></div>
+              <div id="t4" class="tap" style="left:66px;top:660px" data-layout-allow-overlap></div>
+            </div>
+          </div>
+        </div>
+        <img id="logo" class="ab" src="../assets/media/logo.svg" alt="" style="left:4080px;top:-330px;width:220px;height:220px">
+        <div id="word" class="ab word" style="left:3790px;top:-60px;width:800px;text-align:center">PROTEIN TRACKER</div>
+
+        <div id="statL" class="ab lbl" style="left:3790px;top:-380px">PROTEIN TODAY &middot; ARJUN</div>
+        <div id="stat" class="ab" style="left:3790px;top:-330px;display:flex;align-items:flex-end;gap:24px">
+          <span id="bigN" class="big">70</span><span class="of">/ 140 G</span>
+        </div>
+        <div id="toGo" class="band" style="left:3790px;top:20px">70 G TO GO</div>
+        <div id="last" class="chip" style="left:3790px;top:180px">LAST CHANCE &middot; DINNER</div>
+        <div id="f1" class="feed" style="left:3790px;top:30px"><b>+31 G</b> CHICKEN BREAST</div>
+        <div id="f2" class="feed" style="left:3790px;top:130px"><b>+20 G</b> GREEK YOGURT</div>
+
+        <div id="cT" class="tower-h" style="left:3790px;top:-360px;width:752px;font-size:36px">GYM BUDDIES &middot; TODAY</div>
+        <div id="c1" class="row" style="left:3790px;top:-282px;width:780px"><span id="c1rk" class="rk">1</span><span class="nm2">PRIYA S</span><span class="pv">106 G</span></div>
+        <div id="c2" class="row" style="left:3790px;top:-186px;width:780px"><span id="c2rk" class="rk">2</span><span class="nm2">ROHAN K</span><span class="pv">91 G</span></div>
+        <div id="c3" class="row me" style="left:3790px;top:-90px;width:780px"><span id="c3rk" class="rk">3</span><span class="nm2">ARJUN M</span><span class="pv"><span id="c3v">70</span> G</span></div>
+        <div id="first" class="stamp" style="left:4340px;top:60px;color:#B45309" data-layout-allow-overlap>1ST</div>
+
+        <!-- D: CTA -->
+        <div class="cta" data-layout-ignore></div>
+        <img id="logo2" class="ab" src="../assets/media/logo.svg" alt="" style="left:5960px;top:-420px;width:200px;height:200px">
+        <div id="ctaW" class="ab cta-w" style="left:5560px;top:-190px;width:1000px;text-align:center">PROTEIN TRACKER</div>
+        <div id="ctaT1" class="ab cta-t" style="left:5560px;top:0px;width:1000px">Track every bite.</div>
+        <div id="ctaT2" class="ab cta-t" style="left:5560px;top:72px;width:1000px">Race your friends to the goal.</div>
+        <div id="url" class="url" style="left:5722px;top:200px">protein-calorie-tracker.vercel.app</div>
+      </div></div></div>
+
+      <div id="bug" data-layout-allow-overlap>
+        <div class="live"><i id="dot"></i>LIVE</div>
+        <div class="nm">ARJUN</div>
+        <div class="sc" id="bugSc">??</div>
+        <div class="gl">/ 140 G</div>
+        <div class="ck" id="bugCk">7:40 PM</div>
+      </div>
+      <div id="sting" data-layout-ignore>
+        <div style="left:0;background:#15803D"></div>
+        <div style="left:640px;background:#FBBF24"></div>
+        <div style="left:1280px;background:#111827"></div>
+      </div>
+    </div>
+
+    <script>
+      const stage = ExplainerStage.create("world-comp", { drift: { swayX: 4, swayY: 3, scale: 0.004, rot: 0.03, speed: 0.7 } });
+      const tl = stage.tl, S = (id) => stage.scene(id).start, C = (id, w, n) => stage.cue(id, w, n);
+      const hide = (sel) => gsap.set(sel, { autoAlpha: 0 });
+      const show = (sel, t) => tl.set(sel, { autoAlpha: 1 }, t);
+      const swap = (from, to, t) => { tl.set(to, { autoAlpha: 1 }, t); tl.set(from, { autoAlpha: 0 }, t + 0.02); };
+      const fade = (sel, t, d) => tl.to(sel, { autoAlpha: 0, duration: d || 0.25, ease: "power1.in" }, t);
+      const W = 352, H = 762;
+      // Zoom the phone screen onto (px, py) in screen pixels, clamped so the screen never shows an edge.
+      const zoomTo = (t, s, px, py, d, ease) => {
+        const x = Math.min(0, Math.max(W - s * W, W / 2 - s * px));
+        const y = Math.min(0, Math.max(H - s * H, H / 2 - s * py));
+        tl.to("#zoom", { scale: s, x: x, y: y, duration: d || 0.5, ease: ease || "power3.inOut" }, t);
+      };
+      const tap = (sel, t) => {
+        tl.fromTo(sel, { autoAlpha: 0, scale: 0.4 }, { autoAlpha: 1, scale: 1, duration: 0.18, ease: "back.out(2)", immediateRender: false }, t);
+        tl.to(sel, { autoAlpha: 0, scale: 1.6, duration: 0.35, ease: "power1.out" }, t + 0.22);
+      };
+      const sting = (t) => {
+        tl.fromTo("#sting", { x: 2300, autoAlpha: 1 }, { x: -2500, duration: 0.8, ease: "power2.inOut", immediateRender: false }, t);
+        tl.set("#sting", { autoAlpha: 0 }, t + 0.81);
+      };
+      const fmt = (v) => String(Math.round(v));
+
+      hide("#sting, #bug, #lblGuess, #lblActual, #hitIt, #half, #legday, #towH, #r1, #r2, #r3, #r4, #r5, #stG, #stA");
+      hide("#phone, #i2, #i3, #i4, #i5, #i6, #i7, #i8, #t1, #t2, #t3, #t4, #logo, #word, #statL, #stat, #toGo, #last, #f1, #f2");
+      hide("#cT, #c1, #c2, #c3, #first, #logo2, #ctaW, #ctaT1, #ctaT2, #url, #ringHl, #ringHl2");
+      stage.camInit({ x: 0, y: 0, scale: 1 });
+
+      // s01: cold open on the game clock; the guess fills the bar, the truth halves it
+      ["#cc", "#hl1", "#tl1", "#tl2"].forEach((s, i) => stage.drawStroke(s, 0.0 + i * 0.12, 1.1));
+      stage.kineticPunch("#clock", C("s01", "740", 0.16), { fromScale: 1.25, dur: 0.4 });
+      tl.fromTo("#bug", { autoAlpha: 0, x: 80 }, { autoAlpha: 1, x: 0, duration: 0.45, ease: "back.out(1.6)", immediateRender: false }, C("s01", "Arjun", 1.68));
+      stage.popIn("#lblGuess", C("s01", "sure", 2.56) - 0.15, { fromScale: 0.9 });
+      tl.to("#fill", { width: "100%", duration: 1.3, ease: "power2.out" }, C("s01", "sure", 2.56));
+      stage.counter("#barNum", 0, 140, C("s01", "sure", 2.56), 1.3, (v) => fmt(v) + " / 140 G");
+      stage.popIn("#hitIt", C("s01", "day", 4.16) - 0.3, { fromScale: 0.6 });
+      fade("#hitIt, #lblGuess", C("s01", "half", 5.04) - 0.3, 0.2);
+      const tHalf = C("s01", "half", 5.04);
+      tl.to("#fill", { width: "50%", duration: 0.55, ease: "back.out(2)" }, tHalf);
+      stage.counter("#barNum", 140, 70, tHalf, 0.5, (v) => fmt(v) + " / 140 G");
+      stage.popIn("#lblActual", tHalf, { fromScale: 0.9 });
+      stage.stampSlam("#half", tHalf + 0.05, { rot: -5 });
+      stage.shake(tHalf + 0.05, 0.3, 6);
+      tl.fromTo("#bugSc", { scaleY: 0 }, { scaleY: 1, duration: 0.3, ease: "back.out(2)", immediateRender: false }, tHalf + 0.1);
+      tl.set("#bugSc", { textContent: "70" }, tHalf + 0.1);
+      stage.camTo(0.3, { scale: 1.06, dur: 5.2, ease: "sine.inOut" });
+
+      // s02: whip to the standings; he's third, and guessing
+      stage.whipTo(S("s02") - 0.05, { x: 1920, y: -40, scale: 1, dur: 0.6 });
+      stage.popIn("#legday", C("s02", "day", 0.36), { fromScale: 0.7 });
+      stage.popIn("#towH", C("s02", "gym", 1.72) - 0.25, { fromScale: 0.95, y: 20 });
+      ["#r1", "#r2", "#r3", "#r4", "#r5"].forEach((s, i) => {
+        tl.fromTo(s, { autoAlpha: 0, x: -60 }, { autoAlpha: 1, x: 0, duration: 0.35, ease: "power3.out", immediateRender: false }, C("s02", "gym", 1.72) + i * 0.14);
+      });
+      [["#v1", 106], ["#v2", 91], ["#v3", 70], ["#v4", 54], ["#v5", 43]].forEach(([s, v], i) => stage.counter(s, 0, v, C("s02", "tracks", 2.52) + i * 0.08, 0.8, fmt));
+      stage.camTo(C("s02", "Arjun", 3.88) - 0.2, { x: 1920, y: -40, scale: 1.12, dur: 0.7 });
+      tl.fromTo("#r3", { boxShadow: "0 0 0 0 rgba(21,128,61,0)" }, { boxShadow: "0 0 0 8px rgba(21,128,61,.9)", duration: 0.3, immediateRender: false }, C("s02", "Arjun", 3.88));
+      stage.stampSlam("#stG", C("s02", "guessing", 4.68), { rot: -6 });
+      stage.stampSlam("#stA", C("s02", "again", 5.32), { rot: 5 });
+      stage.shake(C("s02", "again", 5.32) + 0.05, 0.25, 5);
+
+      // s03: stinger, then the real app rises into a split screen
+      const tS3 = S("s03");
+      sting(tS3 - 0.2);
+      stage.camTo(tS3 + 0.2, { x: 3840, y: 0, scale: 1, dur: 0.01 });
+      tl.fromTo("#phone", { autoAlpha: 0, y: 320 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: "power3.out", immediateRender: false }, C("s03", "opens", 0.37));
+      stage.popIn("#logo", C("s03", "Protein", 0.77) - 0.1, { fromScale: 0.5 });
+      stage.kineticPunch("#word", C("s03", "Protein", 0.77), { fromScale: 1.2, dur: 0.35 });
+      fade("#logo, #word", S("s04") - 0.2, 0.2);
+
+      // s04: the real dashboard; push into the ring; seventy to go
+      const tS4 = C("s04", "70", 0.05);
+      stage.popIn("#statL", tS4, { fromScale: 0.9 });
+      stage.popIn("#stat", tS4 + 0.05, { fromScale: 0.85 });
+      stage.counter("#bigN", 0, 70, tS4 + 0.05, 0.6, fmt);
+      zoomTo(tS4, 2.0, 73, 217, 0.8);
+      show("#ringHl", tS4 + 0.7);
+      stage.drawStroke("#ringHl", tS4 + 0.7, 0.6);
+      stage.kineticPunch("#toGo", C("s04", "grams", 2.29) - 0.1, { fromScale: 1.3, dur: 0.35 });
+      fade("#ringHl", C("s04", "dinner", 3.49) - 0.2, 0.2);
+      zoomTo(C("s04", "dinner", 3.49) - 0.3, 1, 176, 381, 0.7);
+      stage.popIn("#last", C("s04", "dinner", 3.49), { fromScale: 0.7 });
+      tl.to("#toGo", { scale: 1.06, duration: 0.18, yoyo: true, repeat: 1, ease: "power1.inOut" }, C("s04", "shot", 4.53));
+
+      // s05: Log Food -> Dinner -> two taps, on the real screens; the score climbs
+      fade("#toGo, #last", S("s05") - 0.15, 0.2);
+      tap("#t1", C("s05", "Log", 0.0));
+      swap("#i1", "#i2", C("s05", "Log", 0.0) + 0.3);
+      zoomTo(C("s05", "dinner", 0.96) - 0.35, 1.6, 230, 300, 0.4);
+      tap("#t2", C("s05", "dinner", 0.96));
+      swap("#i2", "#i3", C("s05", "dinner", 0.96) + 0.25);
+      zoomTo(C("s05", "chicken", 2.32) - 0.45, 1.6, 120, 380, 0.45);
+      tap("#t3", C("s05", "chicken", 2.32) + 0.05);
+      swap("#i3", "#i4", C("s05", "chicken", 2.32) + 0.3);
+      const t31 = C("s05", "31", 3.28);
+      stage.counter("#bigN", 70, 101, t31, 0.5, fmt);
+      stage.popIn("#f1", t31, { fromScale: 0.8, y: 20 });
+      tl.set("#bugSc", { textContent: "101" }, t31 + 0.2);
+      tl.fromTo("#bugSc", { scaleY: 0.2 }, { scaleY: 1, duration: 0.25, ease: "back.out(2)", immediateRender: false }, t31 + 0.2);
+      zoomTo(C("s05", "Greek", 5.2) - 0.6, 1.45, 120, 640, 0.5);
+      tap("#t4", C("s05", "yogurt", 5.52));
+      swap("#i4", "#i5", C("s05", "yogurt", 5.52) + 0.25);
+      const t20 = C("s05", "20", 6.24);
+      stage.counter("#bigN", 101, 121, t20, 0.5, fmt);
+      stage.popIn("#f2", t20, { fromScale: 0.8, y: 20 });
+      tl.set("#bugSc", { textContent: "121" }, t20 + 0.2);
+      tl.fromTo("#bugSc", { scaleY: 0.2 }, { scaleY: 1, duration: 0.25, ease: "back.out(2)", immediateRender: false }, t20 + 0.2);
+      zoomTo(t20 + 0.35, 1, 176, 381, 0.5);
+
+      // s06: 7:45, the ring at 121; then the real leaderboard flips, third to first
+      const tS6 = S("s06");
+      tl.set("#bugCk", { textContent: "7:45 PM" }, tS6 + 0.1);
+      tl.fromTo("#bugCk", { scaleY: 0.2 }, { scaleY: 1, duration: 0.3, ease: "back.out(2)", immediateRender: false }, tS6 + 0.1);
+      swap("#i5", "#i6", tS6 + 0.1);
+      zoomTo(C("s06", "121", 1.58) - 0.5, 2.0, 73, 217, 0.6);
+      show("#ringHl2", C("s06", "121", 1.58));
+      stage.drawStroke("#ringHl2", C("s06", "121", 1.58), 0.6);
+      tl.to("#bigN", { scale: 1.08, duration: 0.2, yoyo: true, repeat: 1, ease: "power1.inOut", transformOrigin: "0% 100%" }, C("s06", "121", 1.58));
+      const tGym = C("s06", "Gym", 3.74);
+      fade("#statL, #stat, #f1, #f2, #ringHl2", tGym - 0.45, 0.25);
+      zoomTo(tGym - 0.4, 1, 176, 381, 0.4);
+      swap("#i6", "#i7", tGym);
+      stage.popIn("#cT", tGym, { fromScale: 0.95 });
+      ["#c1", "#c2", "#c3"].forEach((s, i) => tl.fromTo(s, { autoAlpha: 0, x: -50 }, { autoAlpha: 1, x: 0, duration: 0.3, ease: "power3.out", immediateRender: false }, tGym + 0.1 + i * 0.1));
+      const tJump = C("s06", "jumps", 5.34);
+      tl.to("#c3", { y: -192, duration: 0.5, ease: "back.out(1.4)" }, tJump);
+      tl.to("#c1, #c2", { y: 96, duration: 0.5, ease: "power3.out" }, tJump);
+      tl.set("#c3rk", { textContent: "1" }, tJump + 0.25);
+      tl.set("#c1rk", { textContent: "2" }, tJump + 0.25);
+      tl.set("#c2rk", { textContent: "3" }, tJump + 0.25);
+      stage.counter("#c3v", 70, 121, tJump, 0.5, fmt);
+      swap("#i7", "#i8", tJump + 0.1);
+      zoomTo(tJump + 0.15, 1.5, 176, 150, 0.5);
+      const tFirst = C("s06", "first", 6.38);
+      tl.to("#c3", { backgroundColor: "#FEF3C7", duration: 0.2 }, tFirst);
+      stage.stampSlam("#first", tFirst, { rot: -6 });
+      stage.shake(tFirst + 0.05, 0.3, 6);
+
+      // s07: stinger to the CTA
+      const tS7 = S("s07");
+      sting(tS7 - 0.25);
+      fade("#bug", tS7 + 0.1, 0.05);
+      stage.camTo(tS7 + 0.15, { x: 6060, y: 0, scale: 1, dur: 0.01 });
+      stage.popIn("#logo2", C("s07", "Protein", 0.03) + 0.2, { fromScale: 0.5 });
+      stage.kineticPunch("#ctaW", C("s07", "Protein", 0.03) + 0.35, { fromScale: 1.2, dur: 0.4 });
+      stage.popIn("#ctaT1", C("s07", "Track", 1.31), { fromScale: 0.9, y: 16 });
+      stage.popIn("#ctaT2", C("s07", "race", 2.51), { fromScale: 0.9, y: 16 });
+      stage.popIn("#url", C("s07", "Add", 4.27), { fromScale: 0.8 });
+      stage.camTo(tS7 + 0.2, { x: 6060, y: 0, scale: 1.05, dur: stage.duration - tS7 - 0.2, ease: "sine.inOut" });
+
+      // the LIVE dot breathes, deterministic on seek
+      stage.onTick((t) => { const d = document.getElementById("dot"); if (d) d.style.opacity = String(0.45 + 0.55 * Math.abs(Math.sin(t * 3.2))); });
+      stage.finalize();
+    </script>
+  </div>
+</template>
