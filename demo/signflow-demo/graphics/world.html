@@ -1,0 +1,350 @@
+<template id="world-tpl">
+  <div data-composition-id="world-comp" data-width="1920" data-height="1080" data-duration="48.00">
+    <style>
+      .ab { position: absolute; }
+      .panel { position: absolute; background: #0f1d33; border: 2px solid rgba(94, 234, 212, 0.25); border-radius: 22px; box-shadow: 0 30px 80px rgba(0,0,0,.55); }
+      .sheet { position: absolute; width: 230px; height: 300px; background: #f8fafc; border-radius: 10px; box-shadow: 0 18px 40px rgba(0,0,0,.5); }
+      .sheet i { display: block; height: 12px; margin: 22px 24px 0; background: #cbd5e1; border-radius: 6px; }
+      .sheet i.s { width: 55%; }
+      .sheet b { display: block; margin: 34px 24px 0; height: 3px; background: #0f172a; width: 60%; }
+      .clip-top { position: absolute; left: 80px; top: -14px; width: 70px; height: 26px; background: #64748b; border-radius: 6px; }
+      .bubble { position: absolute; padding: 18px 26px; border-radius: 26px; background: #1e293b; border: 2px solid #334155; color: #e2e8f0; font: 700 30px/1.2 Fbody, sans-serif; white-space: nowrap; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+      .bubble.vm { border-color: #f59e0b; color: #fde68a; }
+      .bubble.angry { background: #3b0a0a; border-color: #ef4444; color: #fecaca; }
+      .row { display: flex; align-items: center; gap: 22px; height: 84px; padding: 0 30px; border-top: 1px solid rgba(148,163,184,.18); font: 600 30px/1 Fbody, sans-serif; color: #e2e8f0; position: relative; }
+      .row .t { width: 110px; color: #94a3b8; font-variant-numeric: tabular-nums; }
+      .row .n { flex: 1; }
+      .pill { position: absolute; right: 30px; top: 21px; padding: 8px 18px; border-radius: 999px; font: 800 24px/1 Ftitle, sans-serif; letter-spacing: .04em; }
+      .pill.wait { background: #3a2a06; color: #fcd34d; border: 2px solid #f59e0b; }
+      .pill.miss { background: #3b0a0a; color: #fca5a5; border: 2px solid #ef4444; }
+      .pill.ok { background: #052e22; color: #6ee7b7; border: 2px solid #10b981; }
+      .strike { position: absolute; left: 24px; right: 24px; top: 41px; height: 4px; background: #ef4444; border-radius: 2px; transform-origin: 0 50%; }
+      .stampx { position: absolute; padding: 14px 30px; border: 6px solid #ef4444; color: #ef4444; font: 900 54px/1 Ftitle, sans-serif; letter-spacing: .08em; border-radius: 10px; background: rgba(15, 5, 5, .55); white-space: nowrap; }
+      .browser { position: absolute; width: 1180px; height: 700px; background: #f8fafc; border-radius: 18px; overflow: hidden; box-shadow: 0 40px 110px rgba(0,0,0,.65), 0 0 0 2px rgba(94,234,212,.3); }
+      .browser .bar { height: 50px; background: #e2e8f0; display: flex; align-items: center; gap: 10px; padding: 0 20px; }
+      .browser .bar span { width: 14px; height: 14px; border-radius: 50%; background: #94a3b8; }
+      .browser .url { margin-left: 24px; flex: 0 0 420px; height: 30px; background: #fff; border-radius: 8px; font: 500 18px/30px Fbody, sans-serif; color: #475569; padding-left: 14px; }
+      .side { position: absolute; left: 0; top: 50px; bottom: 0; width: 250px; background: #0f2a2e; padding: 26px 22px; box-sizing: border-box; }
+      .side .nav { font: 600 26px/1 Fbody, sans-serif; color: #99f6e4; margin-top: 30px; opacity: .75; }
+      .side .nav.on { opacity: 1; color: #fff; }
+      .drop { position: absolute; left: 300px; top: 100px; width: 830px; height: 560px; border: 4px dashed #94a3b8; border-radius: 22px; }
+      .drop .hint { position: absolute; left: 0; right: 0; top: 240px; text-align: center; font: 700 34px/1 Fbody, sans-serif; color: #64748b; }
+      .doc { position: absolute; left: 520px; top: 120px; width: 390px; height: 520px; background: #fff; border-radius: 12px; box-shadow: 0 20px 50px rgba(15,23,42,.3); border: 1px solid #e2e8f0; }
+      .doc h4 { margin: 30px 30px 0; font: 800 28px/1.1 Ftitle, sans-serif; color: #0f172a; }
+      .doc i { display: block; height: 11px; margin: 16px 30px 0; background: #e2e8f0; border-radius: 6px; }
+      .doc i.s { width: 50%; }
+      .sigline { position: absolute; left: 30px; width: 240px; height: 3px; background: #0f172a; }
+      .sigbox { position: absolute; left: 20px; width: 262px; height: 64px; border: 4px solid #14b8a6; border-radius: 10px; background: rgba(20,184,166,.12); }
+      .found { position: absolute; padding: 14px 26px; border-radius: 14px; background: #0f766e; color: #fff; font: 800 30px/1 Ftitle, sans-serif; white-space: nowrap; box-shadow: 0 16px 40px rgba(15,118,110,.45); }
+      .phone { position: absolute; width: 380px; height: 760px; border-radius: 58px; background: #0b1220; border: 4px solid #475569; box-shadow: 0 40px 100px rgba(0,0,0,.7); overflow: hidden; }
+      .screen { position: absolute; left: 14px; top: 14px; right: 14px; bottom: 14px; border-radius: 46px; background: #f1f5f9; overflow: hidden; }
+      .notch { position: absolute; left: 50%; top: 14px; width: 110px; height: 30px; margin-left: -55px; border-radius: 99px; background: #020617; z-index: 5; }
+      .sms-head { height: 120px; background: #fff; border-bottom: 1px solid #e2e8f0; text-align: center; padding-top: 62px; box-sizing: border-box; font: 700 22px/1 Fbody, sans-serif; color: #0f172a; }
+      .sms { position: absolute; left: 20px; top: 150px; width: 280px; padding: 20px; background: #e2e8f0; border-radius: 22px 22px 22px 6px; font: 500 22px/1.35 Fbody, sans-serif; color: #0f172a; }
+      .btn { display: block; margin-top: 16px; padding: 14px 0; text-align: center; background: #14b8a6; color: #fff; border-radius: 14px; font: 800 22px/1 Ftitle, sans-serif; }
+      .ripple { position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; background: rgba(20,184,166,.45); border: 3px solid #0f766e; }
+      .form2 { position: absolute; inset: 0; background: #fff; }
+      .form2 h5 { margin: 70px 26px 0; font: 800 26px/1.15 Ftitle, sans-serif; color: #0f172a; }
+      .form2 i { display: block; height: 10px; margin: 16px 26px 0; background: #e2e8f0; border-radius: 5px; }
+      .form2 i.s { width: 45%; }
+      .padbox { position: absolute; left: 22px; right: 22px; top: 400px; height: 170px; border: 3px dashed #14b8a6; border-radius: 16px; background: #f0fdfa; }
+      .padlbl { position: absolute; left: 18px; bottom: 12px; font: 600 18px/1 Fbody, sans-serif; color: #0f766e; }
+      .done { position: absolute; left: 22px; right: 22px; top: 600px; padding: 18px 0; text-align: center; border-radius: 16px; background: #10b981; color: #fff; font: 800 26px/1 Ftitle, sans-serif; }
+      .folder { position: absolute; width: 330px; height: 250px; }
+      .minidoc { position: absolute; width: 120px; height: 156px; background: #fff; border-radius: 8px; box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+      .minidoc i { display: block; height: 8px; margin: 14px 14px 0; background: #cbd5e1; border-radius: 4px; }
+      .minidoc b { position: absolute; left: 14px; bottom: 22px; width: 70px; height: 20px; border-bottom: 3px solid #14b8a6; }
+      .big { position: absolute; font: 900 300px/0.9 Ftitle, Fnum, sans-serif; letter-spacing: -0.05em; color: #5eead4; font-variant-numeric: tabular-nums; text-shadow: 0 30px 80px rgba(20,184,166,.35); white-space: nowrap; }
+      .lbl { position: absolute; font: 700 44px/1.1 Ftitle, sans-serif; color: #e2e8f0; white-space: nowrap; }
+      .lbl.muted { color: #94a3b8; font-size: 30px; font-weight: 600; }
+      .ba { position: absolute; width: 520px; height: 210px; border-radius: 22px; padding: 30px 34px; box-sizing: border-box; }
+      .ba.before { background: #1a1f2b; border: 2px solid #334155; }
+      .ba.after { background: #042f2c; border: 2px solid #14b8a6; }
+      .ba .k { font: 800 24px/1 Ftitle, sans-serif; letter-spacing: .14em; color: #94a3b8; }
+      .ba.after .k { color: #5eead4; }
+      .ba .v { margin-top: 22px; font: 800 50px/1.05 Ftitle, sans-serif; color: #f1f5f9; }
+      .ba.before .v { color: #94a3b8; text-decoration: line-through; text-decoration-color: #ef4444; text-decoration-thickness: 5px; }
+      .wordmark { font: 900 120px/1 Ftitle, sans-serif; letter-spacing: -0.03em; color: #f8fafc; white-space: nowrap; }
+      .cta-btn { position: absolute; padding: 26px 56px; border-radius: 999px; background: #14b8a6; color: #04201d; font: 900 46px/1 Ftitle, sans-serif; white-space: nowrap; box-shadow: 0 20px 60px rgba(20,184,166,.45); }
+      .url-pill { position: absolute; padding: 22px 40px; border-radius: 999px; border: 3px solid #5eead4; color: #ccfbf1; font: 700 44px/1 Fbody, sans-serif; white-space: nowrap; }
+      .note { position: absolute; font: 600 22px/1 Fbody, sans-serif; color: #64748b; white-space: nowrap; letter-spacing: .02em; }
+      .avatar { position: absolute; display: flex; align-items: center; gap: 18px; padding: 12px 30px 12px 12px; border-radius: 999px; background: #0f1d33; border: 2px solid rgba(94,234,212,.4); box-shadow: 0 16px 40px rgba(0,0,0,.5); white-space: nowrap; }
+      .avatar .face { width: 72px; height: 72px; border-radius: 50%; background: linear-gradient(135deg, #f9a8d4, #fb7185); font: 900 36px/72px Ftitle, sans-serif; color: #4a0d1f; text-align: center; }
+      .avatar .who { font: 700 32px/1.1 Fbody, sans-serif; color: #f1f5f9; }
+      .avatar .who small { display: block; font-size: 22px; color: #94a3b8; font-weight: 600; margin-top: 4px; }
+    </style>
+
+    <div class="st-stage blueprint">
+      <canvas id="backdrop" class="st-backdrop" data-layout-allow-overflow></canvas>
+      <div id="cam-shake" class="st-cam-shake"><div id="cam-pivot" class="st-cam-pivot"><div id="cam" class="st-cam">
+
+        <!-- ZONE 1 (x=0): hook, Monday clock + 6 HRS -->
+        <div id="pile" class="ab" style="left:-760px;top:-120px" data-layout-allow-overflow>
+          <div class="sheet" style="left:0;top:40px;rotate:-12deg"><i></i><i class="s"></i><i></i><i></i><b></b></div>
+          <div class="sheet" style="left:60px;top:10px;rotate:7deg"><i></i><i></i><i class="s"></i><b></b></div>
+          <div class="sheet" style="left:20px;top:-20px;rotate:-3deg"><i class="s"></i><i></i><i></i><i></i><b></b></div>
+        </div>
+        <svg id="clock" class="ab" style="left:-560px;top:-330px" width="560" height="560" viewBox="-280 -280 560 560" data-layout-allow-overflow>
+          <circle r="250" fill="#0f1d33" stroke="#5eead4" stroke-width="10"/>
+          <g stroke="#94a3b8" stroke-width="8" stroke-linecap="round">
+            <line x1="0" y1="-215" x2="0" y2="-190"/><line x1="0" y1="215" x2="0" y2="190"/>
+            <line x1="-215" y1="0" x2="-190" y2="0"/><line x1="215" y1="0" x2="190" y2="0"/>
+          </g>
+          <line id="hand-h" x1="0" y1="0" x2="0" y2="-120" stroke="#f1f5f9" stroke-width="16" stroke-linecap="round"/>
+          <line id="hand-m" x1="0" y1="0" x2="0" y2="-185" stroke="#2dd4bf" stroke-width="10" stroke-linecap="round"/>
+          <circle r="16" fill="#2dd4bf"/>
+        </svg>
+        <div id="b-monday" class="st-badge cyan" style="left:330px;top:-300px">MONDAY</div>
+        <div id="maya" class="avatar" style="left:120px;top:-220px"><div class="face">M</div><div class="who">Maya<small>Front desk lead</small></div></div>
+        <div id="six" class="st-kinetic lg" style="left:120px;top:-70px;color:#5eead4">6 HRS</div>
+        <div id="six-sub" class="lbl" style="left:124px;top:100px">chasing consent forms</div>
+
+        <!-- ZONE 2 (x=2200): stakes -->
+        <div id="desk" class="panel" style="left:1560px;top:-330px;width:760px;height:430px">
+          <div style="padding:26px 30px 18px;font:800 30px/1 Ftitle,sans-serif;color:#5eead4;letter-spacing:.06em">TODAY · BRIGHT SMILE DENTAL</div>
+          <div class="row"><span class="t">9:00</span><span class="n">Daniel R.</span><span class="pill wait">NO FORM</span></div>
+          <div class="row"><span class="t">9:30</span><span class="n">Priya S.</span><span class="pill wait">NO FORM</span></div>
+          <div class="row" id="row-1030"><span class="t">10:30</span><span class="n">Leo M.</span><span id="pill-miss" class="pill miss">MISSING</span><div id="strike" class="strike"></div></div>
+          <div class="row"><span class="t">11:00</span><span class="n">Ana K.</span><span class="pill wait">NO FORM</span></div>
+        </div>
+        <div id="clips" class="ab" style="left:2400px;top:-360px" data-layout-allow-overflow>
+          <div id="clip1" class="sheet" style="left:0;top:0"><div class="clip-top"></div><i></i><i class="s"></i><i></i><b></b></div>
+          <div id="clip2" class="sheet" style="left:150px;top:60px"><div class="clip-top"></div><i class="s"></i><i></i><i></i><b></b></div>
+          <div id="clip3" class="sheet" style="left:300px;top:20px"><div class="clip-top"></div><i></i><i></i><i class="s"></i><b></b></div>
+        </div>
+        <div id="vm1" class="bubble vm" style="left:2420px;top:30px">Voicemail · 0:42</div>
+        <div id="vm2" class="bubble vm" style="left:2560px;top:130px">Voicemail · 1:05</div>
+        <div id="vm3" class="bubble vm" style="left:2860px;top:-20px">Missed call ×3</div>
+        <div id="angry" class="bubble angry" style="left:1640px;top:150px">“I already signed it!”</div>
+        <div id="stamp-miss" class="stampx" data-layout-allow-overlap style="left:1980px;top:-60px">FORM MISSING</div>
+        <div id="b-resched" class="st-badge crimson" style="left:2180px;top:230px">10:30 RESCHEDULED</div>
+
+        <!-- ZONE 3/4 (x=4400): turning point + upload -->
+        <div id="b-next" class="st-badge cyan" style="left:4400px;top:-430px">THIS MONDAY</div>
+        <div id="browser" class="browser" style="left:3810px;top:-370px">
+          <div class="bar"><span></span><span></span><span></span><div class="url">app.signflow.example/forms</div></div>
+          <div class="side">
+            <svg width="60" height="60" viewBox="0 0 60 60"><rect width="60" height="60" rx="16" fill="#14b8a6"/><path d="M14 36 C20 22, 26 46, 32 30 S 42 26, 46 20" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+            <div class="nav on">Forms</div><div class="nav">Patients</div><div class="nav">Board</div>
+          </div>
+          <div class="drop"><div id="drop-hint" class="hint">Drop a form here</div></div>
+          <div id="doc" class="doc">
+            <h4>Consent for Treatment</h4>
+            <i></i><i></i><i class="s"></i><i></i><i></i><i class="s"></i>
+            <div class="sigline" style="top:300px"></div><div class="sigline" style="top:380px"></div><div class="sigline" style="top:460px"></div>
+            <div id="sb1" class="sigbox" style="top:258px"></div><div id="sb2" class="sigbox" style="top:338px"></div><div id="sb3" class="sigbox" style="top:418px"></div>
+          </div>
+          <div id="found" class="found" style="left:780px;top:600px">3 signature lines found</div>
+        </div>
+        <div id="logo-hero" class="ab" style="left:4010px;top:-140px;width:780px;height:200px;background:#0b1526;border-radius:30px;display:flex;align-items:center;justify-content:center;gap:34px;box-shadow:0 0 120px rgba(20,184,166,.5)">
+          <svg width="150" height="150" viewBox="0 0 60 60"><rect width="60" height="60" rx="16" fill="#14b8a6"/><path id="logo-sig" d="M14 36 C20 22, 26 46, 32 30 S 42 26, 46 20" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+          <div class="wordmark">SignFlow</div>
+        </div>
+
+        <!-- ZONE 5 (x=6600): phone -->
+        <div id="b-daybefore" class="st-badge cyan" style="left:6080px;top:-200px">THE DAY BEFORE</div>
+        <div id="b-visit" class="st-badge" style="left:6080px;top:-100px">Tue · 10:30 visit</div>
+        <div id="phone" class="phone" style="left:6410px;top:-400px">
+          <div class="notch"></div>
+          <div class="screen">
+            <div class="sms-head">Bright Smile Dental</div>
+            <div id="sms" class="sms">Hi Daniel, please sign your consent form before tomorrow’s 10:30 visit.<span id="btn" class="btn">Review &amp; sign</span></div>
+            <div id="ripple" class="ripple" style="left:160px;top:330px"></div>
+            <div id="form2" class="form2">
+              <h5>Consent for Treatment</h5>
+              <i></i><i></i><i class="s"></i><i></i><i></i><i class="s"></i><i></i>
+              <div class="padbox"><span class="padlbl">Sign here</span>
+                <svg width="320" height="170" viewBox="0 0 320 170" style="position:absolute;left:0;top:0"><path id="sig" d="M30 110 C 50 40, 70 140, 95 80 S 130 60, 140 100 C 150 130, 170 50, 195 85 S 240 110, 290 60" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/></svg>
+              </div>
+              <div id="done" class="done">Signed ✓</div>
+            </div>
+          </div>
+        </div>
+        <div id="k-tap" class="st-kinetic sm" style="left:6940px;top:-150px;color:#5eead4">1 TAP</div>
+        <div id="k-finger" class="lbl" style="left:6900px;top:0px">signed with a finger</div>
+
+        <!-- ZONE 6 (x=8800): chart + board -->
+        <svg id="arc" class="ab" style="left:7900px;top:-420px" width="700" height="500" viewBox="0 0 700 500" data-layout-allow-overflow>
+          <path id="arc-path" d="M 40 120 Q 300 -60 520 300" fill="none" stroke="#5eead4" stroke-width="6" stroke-linecap="round"/>
+        </svg>
+        <div id="minidoc" class="minidoc" style="left:7890px;top:-360px"><i></i><i></i><i></i><b></b></div>
+        <svg id="folder" class="folder ab" style="left:8250px;top:-130px" viewBox="0 0 330 250">
+          <path d="M10 40 h110 l30 30 h170 v170 h-310 z" fill="#0f766e"/><rect x="10" y="80" width="310" height="160" rx="10" fill="#14b8a6"/>
+          <text x="165" y="175" text-anchor="middle" font-family="Ftitle, sans-serif" font-weight="800" font-size="34" fill="#042f2c">Daniel R. · Chart</text>
+        </svg>
+        <div id="b-filed" class="st-badge green" style="left:8415px;top:170px">FILED TO CHART</div>
+        <div id="board" class="panel" style="left:8780px;top:-360px;width:760px;height:520px">
+          <div style="padding:26px 30px 18px;font:800 30px/1 Ftitle,sans-serif;color:#5eead4;letter-spacing:.06em">MONDAY BOARD</div>
+          <div class="row"><span class="t">9:00</span><span class="n">Daniel R.</span><span id="w1" class="pill wait">WAITING</span><span id="ok1" class="pill ok">SIGNED</span></div>
+          <div class="row"><span class="t">9:30</span><span class="n">Priya S.</span><span id="w2" class="pill wait">WAITING</span><span id="ok2" class="pill ok">SIGNED</span></div>
+          <div class="row"><span class="t">10:30</span><span class="n">Leo M.</span><span id="w3" class="pill wait">WAITING</span><span id="ok3" class="pill ok">SIGNED</span></div>
+          <div class="row"><span class="t">11:00</span><span class="n">Ana K.</span><span id="w4" class="pill wait">WAITING</span><span id="ok4" class="pill ok">SIGNED</span></div>
+          <div class="row"><span class="t">11:30</span><span class="n">Omar T.</span><span id="w5" class="pill wait">WAITING</span><span id="ok5" class="pill ok">SIGNED</span></div>
+        </div>
+        <div id="b-zero" class="st-badge green" style="left:9160px;top:220px">0 FORMS MISSING</div>
+
+        <!-- ZONE 7 (x=11000): payoff -->
+        <div id="big92" class="big" style="left:10380px;top:-430px">0%</div>
+        <div id="lbl92" class="lbl" style="left:10400px;top:-140px">of forms back the same day</div>
+        <div id="note92" class="note" style="left:10402px;top:-80px">Illustrative figure · fictional sample product</div>
+        <div id="before" class="ba before" style="left:10400px;top:0px"><div class="k">BEFORE</div><div class="v">6 hrs every Monday</div></div>
+        <div id="after" class="ba after" style="left:10960px;top:0px"><div class="k">AFTER</div><div class="v">Same-day signatures</div></div>
+        <svg id="clock2" class="ab" style="left:11300px;top:-430px" width="300" height="300" viewBox="-150 -150 300 300">
+          <circle r="130" fill="#042f2c" stroke="#5eead4" stroke-width="8"/>
+          <line id="hand2-h" x1="0" y1="0" x2="0" y2="-62" stroke="#f1f5f9" stroke-width="12" stroke-linecap="round"/>
+          <line id="hand2-m" x1="0" y1="0" x2="0" y2="-96" stroke="#2dd4bf" stroke-width="8" stroke-linecap="round"/>
+          <circle r="10" fill="#2dd4bf"/>
+        </svg>
+        <div id="b-back" class="st-badge green" style="left:11450px;top:-90px">MONDAYS BACK</div>
+
+        <!-- ZONE 8 (x=13200): CTA -->
+        <div id="cta-logo" class="ab" style="left:12700px;top:-360px;display:flex;align-items:center;gap:34px">
+          <svg id="cta-mark" width="140" height="140" viewBox="0 0 60 60"><rect width="60" height="60" rx="16" fill="#14b8a6"/><path d="M14 36 C20 22, 26 46, 32 30 S 42 26, 46 20" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/></svg>
+          <div class="wordmark">SignFlow</div>
+        </div>
+        <div id="cta-head" class="lbl" style="left:12700px;top:-160px;font-size:76px">Stop chasing paperwork.</div>
+        <div id="cta-btn" class="cta-btn" style="left:12700px;top:-10px">Start free</div>
+        <div id="cta-url" class="url-pill" style="left:13050px;top:-4px">signflow.example</div>
+        <div id="cta-note" class="note" style="left:12704px;top:150px">Sample product · illustrative figures</div>
+
+      </div></div></div>
+    </div>
+
+    <script>
+      const stage = ExplainerStage.create("world-comp", { drift: { swayX: 8, swayY: 6, scale: 0.012, rot: 0.15 } });
+      const S = (id) => stage.scene(id);
+      const C = (id, w, fb) => stage.cue(id, w, fb);
+
+      stage.camInit({ x: -120, y: -30, scale: 1.08 }).mountBackdrop("#backdrop", { preset: "blueprint" });
+
+      // s01 hook
+      stage.popIn("#pile", 0.05, { fromScale: 0.9, y: 40 });
+      stage.popIn("#clock", 0.1, { fromScale: 0.8 });
+      stage.popIn("#b-monday", C("s01", "monday", 0.3));
+      stage.popIn("#maya", C("s01", "maya", 0.9), { y: 20 });
+      stage.kineticPunch("#six", C("s01", "six", 1.8), { shake: true });
+      stage.popIn("#six-sub", C("s01", "chasing", 2.5), { fromScale: 0.95, y: 16 });
+      stage.camTo(0.2, { x: -60, y: -20, scale: 1.0, dur: 3.6, ease: "sine.inOut" });
+
+      // s02 stakes
+      const s2 = S("s02").start;
+      stage.whipTo(s2, { x: 2160, y: -60, scale: 0.98, dur: 0.8 });
+      stage.popIn("#desk", s2 + 0.3, { fromScale: 0.94, y: 30 });
+      ["#clip1", "#clip2", "#clip3"].forEach((sel, k) => stage.popIn(sel, C("s02", "clipboards", 3.0) + k * 0.18, { y: -60 }));
+      ["#vm1", "#vm2", "#vm3"].forEach((sel, k) => stage.popIn(sel, C("s02", "voicemails", 4.0) + k * 0.22));
+      stage.camTo(C("s02", "patient", 5.5), { x: 2080, y: -20, scale: 1.05, dur: 1.6 });
+      stage.popIn("#angry", C("s02", "swears", 6.8), { y: 20 });
+      stage.stampSlam("#stamp-miss", C("s02", "missing", 9.8), { rot: -8 });
+      stage.fadeOut("#pill-miss", C("s02", "missing", 9.8) + 0.1, 0.15);
+      gsap.set("#strike", { scaleX: 0 }); stage.tl.to("#strike", { scaleX: 1, duration: 0.5, ease: "power2.inOut" }, C("s02", "appointment", 10.5));
+      stage.popIn("#b-resched", C("s02", "slips", 11.0));
+      stage.camTo(C("s02", "missing", 9.8) - 0.4, { x: 2000, y: -40, scale: 1.08, dur: 1.4 });
+
+      // s03 turning point
+      const s3 = S("s03").start;
+      stage.zoomThrough(s3, { x: 2000, y: -40, peakScale: 3.2, dur: 0.8, toX: 4400, toY: -80, toScale: 0.82 });
+      stage.popIn("#b-next", C("s03", "monday", 0.4));
+      const tLogo = C("s03", "sign", 1.45);
+      stage.popIn("#logo-hero", tLogo - 0.1, { fromScale: 0.6 });
+      stage.drawStroke("#logo-sig", tLogo, 0.6);
+      stage.shake(tLogo + 0.1, 0.3, 8);
+
+      // s04 upload + detect
+      const s4 = S("s04").start;
+      stage.fadeOut("#logo-hero", s4 - 0.1, 0.35);
+      stage.camTo(s4, { x: 4460, y: -30, scale: 1.12, dur: 1.0 });
+      gsap.set("#doc", { autoAlpha: 0, y: -260 });
+      const tDrop = C("s04", "drops", 0.2);
+      stage.tl.to("#doc", { autoAlpha: 1, y: 0, duration: 0.6, ease: "bounce.out" }, tDrop);
+      gsap.set("#drop-hint", { autoAlpha: 0 });
+      stage.tl.to("#drop-hint", { autoAlpha: 1, duration: 0.3 }, s4 + 0.05);
+      stage.fadeOut("#drop-hint", tDrop, 0.2);
+      ["#sb1", "#sb2", "#sb3"].forEach((sel, k) => stage.popIn(sel, C("s04", "signature", 3.3) + k * 0.3, { fromScale: 1.3, ease: "power3.out" }));
+      stage.camTo(C("s04", "finds", 2.5), { x: 4250, y: 40, scale: 1.4, dur: 1.4 });
+      stage.popIn("#found", C("s04", "own", 4.4) - 0.3, { y: 20 });
+
+      // s05 phone
+      const s5 = S("s05").start;
+      stage.whipTo(s5, { x: 6560, y: -40, scale: 1.0, dur: 0.7 });
+      stage.popIn("#phone", s5 + 0.15, { fromScale: 0.85, y: 60 });
+      stage.popIn("#b-daybefore", C("s05", "day", 0.2));
+      stage.popIn("#b-visit", C("s05", "visit", 0.9));
+      stage.popIn("#sms", C("s05", "text", 2.4), { fromScale: 0.9, y: 20 });
+      const tTap = C("s05", "tap", 3.5);
+      gsap.set("#ripple", { autoAlpha: 0 });
+      stage.popIn("#ripple", tTap, { fromScale: 0.2, dur: 0.3, ease: "power2.out" });
+      stage.fadeOut("#ripple", tTap + 0.35, 0.25);
+      stage.kineticPunch("#k-tap", tTap);
+      gsap.set("#form2", { autoAlpha: 0, x: 360 });
+      stage.tl.to("#form2", { autoAlpha: 1, x: 0, duration: 0.45, ease: "power3.out" }, C("s05", "opens", 3.9));
+      stage.fadeOut(".sms-head, #sms", C("s05", "opens", 3.9) + 0.05, 0.3);
+      stage.camTo(C("s05", "opens", 3.9), { x: 6640, y: 40, scale: 1.16, dur: 1.2 });
+      stage.drawStroke("#sig", C("s05", "sign", 5.2), 1.0);
+      stage.popIn("#done", C("s05", "finger", 5.8), { y: 20 });
+      stage.popIn("#k-finger", C("s05", "finger", 5.8) + 0.1, { fromScale: 0.95, y: 16 });
+
+      // s06 chart + board
+      const s6 = S("s06").start;
+      stage.whipTo(s6, { x: 8330, y: -60, scale: 1.0, dur: 0.7 });
+      stage.popIn("#folder", s6 + 0.2, { fromScale: 0.85 });
+      stage.popIn("#minidoc", s6 + 0.3);
+      const tFile = C("s06", "files", 1.0);
+      stage.drawStroke("#arc-path", tFile - 0.2, 0.7);
+      stage.tl.to("#minidoc", { x: 520, y: 330, scale: 0.6, rotation: 12, duration: 1.0, ease: "power2.inOut" }, tFile);
+      stage.tl.to("#minidoc", { autoAlpha: 0, duration: 0.2 }, tFile + 0.95);
+      stage.popIn("#b-filed", C("s06", "chart", 2.5));
+      stage.camTo(C("s06", "board", 3.3) - 0.3, { x: 9120, y: -60, scale: 0.98, dur: 1.0 });
+      stage.popIn("#board", C("s06", "board", 3.3) - 0.5, { fromScale: 0.94, y: 30 });
+      ["#ok1", "#ok2", "#ok3", "#ok4", "#ok5"].forEach((sel, k) => {
+        const tk = C("s06", "green", 4.1) - 0.3 + k * 0.22;
+        stage.fadeOut("#w" + (k + 1), tk - 0.12, 0.12);
+        stage.popIn(sel, tk, { fromScale: 1.4, ease: "power3.out" });
+      });
+      stage.popIn("#b-zero", C("s06", "sits", 5.4));
+
+      // s07 payoff
+      const s7 = S("s07").start;
+      stage.whipTo(s7, { x: 10980, y: -100, scale: 0.92, dur: 0.75 });
+      stage.popIn("#big92", s7 + 0.2, { fromScale: 0.9 });
+      const t92 = C("s07", "92", 1.4);
+      stage.counter("#big92", 0, 92, t92 - 0.2, 1.1, (v) => Math.round(v) + "%");
+      stage.popIn("#lbl92", t92 + 0.6, { fromScale: 0.95, y: 16 });
+      stage.popIn("#note92", t92 + 0.9, { fromScale: 1, y: 8 });
+      stage.popIn("#before", C("s07", "forms", 2.6), { y: 30 });
+      stage.popIn("#after", C("s07", "same", 4.0), { y: 30 });
+      stage.camTo(C("s07", "maya", 4.9) - 0.2, { x: 11180, y: -120, scale: 1.0, dur: 1.2 });
+      stage.popIn("#clock2", C("s07", "maya", 4.9), { fromScale: 0.7 });
+      stage.popIn("#b-back", C("s07", "mondays", 5.8));
+
+      // s08 CTA
+      const s8 = S("s08").start;
+      stage.whipTo(s8, { x: 13240, y: -100, scale: 1.04, dur: 0.75 });
+      stage.popIn("#cta-logo", s8 + 0.1, { fromScale: 0.8 });
+      stage.kineticPunch("#cta-head", C("s08", "stop", 0.2) + 0.25, { y: 30 });
+      stage.popIn("#cta-btn", C("s08", "start", 1.7));
+      stage.popIn("#cta-url", C("s08", "start", 1.7) + 0.25);
+      stage.popIn("#cta-note", C("s08", "start", 1.7) + 0.6, { fromScale: 1, y: 8 });
+      stage.camTo(s8 + 0.8, { x: 13180, y: -110, scale: 0.98, dur: S("s08").end - s8 - 0.8, ease: "sine.inOut" });
+
+      // Continuous motion: clocks and logo glow
+      const hh = document.getElementById("hand-h"), hm = document.getElementById("hand-m");
+      const h2h = document.getElementById("hand2-h"), h2m = document.getElementById("hand2-m");
+      const mark = document.getElementById("cta-mark");
+      const tCalm = S("s03").start;
+      stage.onTick((t) => {
+        // Hook/stakes: time races; afterwards it slows to a calm tick
+        const fast = Math.min(t, tCalm);
+        const minutes = fast * 260 + Math.max(0, t - tCalm) * 6;
+        hm.setAttribute("transform", `rotate(${(minutes * 6) % 360})`);
+        hh.setAttribute("transform", `rotate(${(minutes * 0.5) % 360})`);
+        const m2 = 9 * 60 + t * 2;
+        h2m.setAttribute("transform", `rotate(${(m2 * 6) % 360})`);
+        h2h.setAttribute("transform", `rotate(${(m2 * 0.5) % 360})`);
+        const g = 0.5 + 0.5 * Math.sin(t * 2.4);
+        mark.style.filter = `drop-shadow(0 0 ${18 + 22 * g}px rgba(45,212,191,${0.35 + 0.35 * g}))`;
+      });
+
+      stage.finalize();
+    </script>
+  </div>
+</template>
