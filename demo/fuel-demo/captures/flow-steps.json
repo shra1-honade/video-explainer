@@ -1,0 +1,130 @@
+{
+ "url": "http://localhost:5173/auth/callback?token=<JWT from backend auth.create_jwt(1)>",
+ "viewport": [
+  390,
+  844
+ ],
+ "proxy": false,
+ "settle": 1200,
+ "hide": [
+  "div.fixed.top-4.z-50",
+  "div.bg-primary-50.border-primary-200.rounded-xl"
+ ],
+ "steps": [
+  {
+   "wait": 1200
+  },
+  {
+   "goto": "http://localhost:5173/groups/1/leaderboard"
+  },
+  {
+   "wait": "text=Kabir D"
+  },
+  {
+   "shot": "01-leader-before",
+   "mark": [
+    "text=Arjun Mehta",
+    "text=Priya S"
+   ]
+  },
+  {
+   "goto": "http://localhost:5173/"
+  },
+  {
+   "wait": "text=Daily Progress"
+  },
+  {
+   "shot": "02-dash-before",
+   "mark": [
+    "text=Daily Progress",
+    "text=70g / 140g",
+    "text=Log Food"
+   ]
+  },
+  {
+   "click": "text=Log Food"
+  },
+  {
+   "wait": "text=Chicken Breast"
+  },
+  {
+   "shot": "03-log",
+   "mark": [
+    "text=Dinner",
+    "text=Quick Add"
+   ]
+  },
+  {
+   "click": "text=Dinner"
+  },
+  {
+   "shot": "04-log-dinner",
+   "mark": [
+    "text=Dinner",
+    "text=Chicken Breast",
+    "text=Greek Yogurt"
+   ]
+  },
+  {
+   "click": "text=Chicken Breast"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "05-added-chicken",
+   "mark": [
+    "text=Greek Yogurt"
+   ]
+  },
+  {
+   "wait": 2500
+  },
+  {
+   "click": "text=Greek Yogurt"
+  },
+  {
+   "wait": 700
+  },
+  {
+   "shot": "06-added-yogurt"
+  },
+  {
+   "wait": 2000
+  },
+  {
+   "click": "text=Dashboard"
+  },
+  {
+   "wait": "text=Daily Progress"
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "shot": "07-dash-after",
+   "mark": [
+    "text=Daily Progress",
+    "text=Dinner"
+   ]
+  },
+  {
+   "goto": "http://localhost:5173/groups/1/leaderboard"
+  },
+  {
+   "wait": "text=Kabir D"
+  },
+  {
+   "wait": 800
+  },
+  {
+   "shot": "08-leader-after",
+   "mark": [
+    "text=Arjun Mehta",
+    "text=Priya S"
+   ]
+  }
+ ],
+ "scale": 3,
+ "_note": "Run against a local copy of the app (backend + vite). reset.sql removes the dinner entries so the flow can be re-shot."
+}

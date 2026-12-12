@@ -1,0 +1,209 @@
+{
+  "url": "http://localhost:5173/auth/callback?token=<JWT>",
+  "viewport": [
+    390,
+    844
+  ],
+  "scale": 3,
+  "shots": [
+    {
+      "name": "01-leader-before",
+      "file": "01-leader-before.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Arjun Mehta": {
+          "x": 363,
+          "y": 903,
+          "w": 553,
+          "h": 60,
+          "cx": 640,
+          "cy": 933
+        },
+        "text=Priya S": {
+          "x": 363,
+          "y": 435,
+          "w": 553,
+          "h": 60,
+          "cx": 640,
+          "cy": 465
+        }
+      }
+    },
+    {
+      "name": "02-dash-before",
+      "file": "02-dash-before.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Daily Progress": {
+          "x": 99,
+          "y": 411,
+          "w": 972,
+          "h": 84,
+          "cx": 585,
+          "cy": 453
+        },
+        "text=70g / 140g": {
+          "x": 860,
+          "y": 543,
+          "w": 211,
+          "h": 60,
+          "cx": 966,
+          "cy": 573
+        },
+        "text=Log Food": {
+          "x": 277,
+          "y": 2349,
+          "w": 232,
+          "h": 174,
+          "cx": 393,
+          "cy": 2436
+        }
+      }
+    },
+    {
+      "name": "03-log",
+      "file": "03-log.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Dinner": {
+          "x": 819,
+          "y": 756,
+          "w": 132,
+          "h": 60,
+          "cx": 885,
+          "cy": 786
+        },
+        "text=Quick Add": {
+          "x": 60,
+          "y": 558,
+          "w": 350,
+          "h": 108,
+          "cx": 235,
+          "cy": 612
+        }
+      }
+    },
+    {
+      "name": "04-log-dinner",
+      "file": "04-log-dinner.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Dinner": {
+          "x": 816,
+          "y": 756,
+          "w": 132,
+          "h": 60,
+          "cx": 882,
+          "cy": 786
+        },
+        "text=Chicken Breast": {
+          "x": 87,
+          "y": 1161,
+          "w": 264,
+          "h": 90,
+          "cx": 219,
+          "cy": 1206
+        },
+        "text=Greek Yogurt": {
+          "x": 87,
+          "y": 2148,
+          "w": 264,
+          "h": 90,
+          "cx": 219,
+          "cy": 2193
+        }
+      }
+    },
+    {
+      "name": "05-added-chicken",
+      "file": "05-added-chicken.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Greek Yogurt": {
+          "x": 87,
+          "y": 2148,
+          "w": 264,
+          "h": 90,
+          "cx": 219,
+          "cy": 2193
+        }
+      }
+    },
+    {
+      "name": "06-added-yogurt",
+      "file": "06-added-yogurt.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {}
+    },
+    {
+      "name": "07-dash-after",
+      "file": "07-dash-after.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Daily Progress": {
+          "x": 99,
+          "y": 411,
+          "w": 972,
+          "h": 84,
+          "cx": 585,
+          "cy": 453
+        },
+        "text=Dinner": {
+          "x": 102,
+          "y": 3150,
+          "w": 966,
+          "h": 96,
+          "cx": 585,
+          "cy": 3198
+        }
+      }
+    },
+    {
+      "name": "08-leader-after",
+      "file": "08-leader-after.png",
+      "size": [
+        1170,
+        2532
+      ],
+      "marks": {
+        "text=Arjun Mehta": {
+          "x": 363,
+          "y": 435,
+          "w": 553,
+          "h": 60,
+          "cx": 640,
+          "cy": 465
+        },
+        "text=Priya S": {
+          "x": 363,
+          "y": 669,
+          "w": 553,
+          "h": 60,
+          "cx": 640,
+          "cy": 699
+        }
+      }
+    }
+  ]
+}
