@@ -89,7 +89,7 @@ Every video gets its own look, derived from the problem; no house style. Before 
 - Type: heavy grotesk, 130 to 300px, word-by-word on spoken words; small UI type only inside product shots
 - Editing: hard-cut montage through the stakes, one held silent beat, a disc wipe into the reveal, longer settled shots for the product
 - Motion: snappy expo/back eases in the pain, smooth power3 settles in the product
-- Sound: ticking-clock tension -> driving minor groove -> drop -> bright major lift at the reveal, about 112 BPM
+- Sound: `pulse:drive` at 112 BPM; arc tension@0, drive@s02, drop@s03, lift@s03:sign, outro@s08:start
 - Differs from last project by: color-blocked cuts instead of a continuous dark one-take
 ```
 
@@ -100,7 +100,7 @@ Every video gets its own look, derived from the problem; no house style. Before 
    - **Type:** match the audience and brand voice. Editorial serif for health, luxury, or trust; a heavy grotesk for bold consumer launches; mono or tabular for developer tools; rounded or hand-drawn for kids and playful brands. Decide whether type is the hero (full-screen statements) or supports the visuals (short labels).
    - **Editing grammar:** fit it to the tone. Urgent pain or launch energy calls for a hard-cut montage. Calm, trust, and safety (finance, healthcare, security) call for long takes and slow continuous camera moves. Playful consumer products suit match cuts and bouncy transitions. Systems and technical products suit one precise diagrammatic camera path or a split-screen before/after. Shape wipes should borrow a shape from the concept.
    - **Motion personality:** pick the easing language: snappy (`expo`, `back`), gentle (`sine`, `power1`), mechanical (`linear`, `steps`), or organic (`elastic` used sparingly).
-   - **Sound:** set energy, tempo, and genre to the arc and audience. A calm piano bed for healthcare trust, a driving pulse for a launch, lo-fi for a creator tool, near silence plus sound design for a premium reveal. The built-in `synth:*` beds are slow ambient pads, so when the treatment needs a pulse, use the user's licensed track or generate one and pass it as `Music: <file>`.
+   - **Sound:** set energy, tempo, and genre to the arc and audience. A calm piano bed for healthcare trust, a driving pulse for a launch, lo-fi for a creator tool, near silence plus sound design for a premium reveal. Pick the user's licensed track, a slow `synth:*` pad, or a rhythmic `pulse:drive | lofi | piano | tech | playful` bed with a `Music tempo` and a `Music arc` that puts sections on story beats (tension under the hook, a drop before the turning point, a lift on the reveal); see [reference.md](reference.md#settings).
    - **Rhythm map:** mark where the film runs fast and where it breathes. Every film needs at least one change of pace, usually a held beat right before the turning point.
 4. **Don't repeat yourself.** Before settling, `grep -A9 "## Treatment"` the other `script.md` files in `projects_dir` (and any project folders the user mentioned). Change at least the concept, palette, and editing grammar from the most recent ones, and fill in the "Differs from last project by" line. The SignFlow example in this repository is one treatment, not a template.
 5. **Show the user the treatment** in one short paragraph alongside the story brief when you share Draft 1, so they can redirect the look early. If the user or the brand already dictates a look, follow it and vary concept and rhythm instead.

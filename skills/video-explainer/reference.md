@@ -156,7 +156,9 @@ Sound effects: on
 - `Style`: `default`, `paper`, `blueprint`, or path to a `.json` file.
 - `Voice`: `kokoro[:voice_id]` (`af_heart`, `af_nova`, `am_adam`, `bf_emma`, `bm_george`, etc.), `gemini[:VoiceName]` (`Kore`, `Puck`, `Charon`; optional `Voice style:` and `Voice model:`), `<audio_path>`, or `none`.
 - `Captions`: `auto` (`on` when voiced, `off` when `Voice: none`), `on`, or `off`.
-- `Music`: `synth[:cosmic|warm|minimal]`, `<audio_path>`, or `none`. `Music level`: `-19` default when voiced, `-14` LUFS unvoiced. `Music lift`: `start-end` ranges (`+9 dB`).
+- `Music`: `synth[:cosmic|warm|minimal]` (slow ambient pads), `pulse[:drive|lofi|piano|tech|playful]` (rhythmic beds that follow the story), `<audio_path>`, or `none`. `Music level`: `-19` default when voiced, `-14` LUFS unvoiced. `Music lift`: `start-end` ranges (`+9 dB`).
+- `Music tempo`: BPM for `pulse` (`50 to 180`; defaults: `drive 112`, `lofi 84`, `piano 76`, `tech 124`, `playful 118`).
+- `Music arc`: comma-separated `section@anchor` list that shapes a `pulse` bed to the story, using the same anchors as `## Sound` (`12.4`, `s02`, `s02+0.4`, `s03:sign`, `s03:sign-0.5`). Sections: `intro`, `tension` (sparse, minor), `build` / `drive` (full groove), `drop` / `quiet` (pad only; a riser is added automatically before a louder section), `lift` / `peak` (full and bright, major), `calm` (light, major), `outro` (one hit, then the tonic rings out). Each section restarts the beat grid, so hits land on their anchor words. Example: `Music arc: tension@0, drive@s02, drop@s03, lift@s03:sign, peak@s07, outro@s08:start`.
 - `Sound effects`: `on` / `subtle` / `studio` or `off`. `## Sound` lines use `- <anchor>: <kind> [intensity] [duration_s] [pan=-1..1]` where `<anchor>` is `12.40`, `@s02+0.40`, or `@s05:iron[-0.50]` and `<kind>` is `whoosh`, `zoom`, `impact`, `boom`, `sub_drop`, `riser`, `rumble`, `chime`, `shimmer`, `pop`, `tick`, `pulse`, `tap`, or `air`.
 - `Transition`: `motion` (default; consecutive rows pointing to the same `graphic:` file merge into one span) or `cut`.
 
@@ -341,7 +343,7 @@ Building blocks for the editing grammar and look a `## Treatment` chooses. Mix t
 - **Near-black shots:** `qa.py` runs `blackdetect` (`pix_th=0.08`) and fails when about 98% of a frame is near black. Put real content or a soft center glow on dark shots.
 - **"Before" and "after" states in the same place:** fade the old element out before the new one pops in, or the layout check reports overlapping text. Mark intentional overlaps such as stamps with `data-layout-allow-overlap`.
 - **White text on bright brand colors** often fails WCAG AA. Use a deeper shade of the brand color for the field, or dark text.
-- **Music with a pulse:** when the treatment needs rhythm and the user has no track, generate a WAV that follows the arc (for example the numpy generator in `demo/signflow-demo/make_music.py` in the skill's repository) and set `Music: media/music.wav`.
+- **Music with a pulse:** when the treatment needs rhythm and the user has no licensed track, use `Music: pulse:<style>` with a `Music arc` matched to the story beats.
 
 ## `style.json` and themes
 

@@ -6,7 +6,7 @@ import hashlib, html, io, json, os, re, shutil, subprocess, tarfile, urllib.requ
 import numpy as np
 from common import (FPS, SKILL_DIR, captions_enabled, die, frames, load_style, parse_script, probe,
                     project_paths, resolve_aspect, resolve_voice, run, setting, validate_scenes)
-from sfx import resolve_cue_time, synth_ambient_score, synth_cue
+from sfx import PULSE_STYLES, parse_music_arc, resolve_cue_time, synth_ambient_score, synth_cue, synth_pulse_score
 
 SR = 48000
 THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
@@ -173,7 +173,11 @@ def mix_audio(narration_wav, has_voice, music, level_db, duration, out_wav, lift
             voice *= min(10 ** ((-14 - v) / 20), 8.0)
             mix += voice
 
-    if music:
+    if isinstance(music, str) and not music.strip():
+        music = None
+    if music is not None and isinstance(music, np.ndarray):
+        bed = fit_length(np.array(music, dtype=np.float64), n)
+    if music is not None and not isinstance(music, np.ndarray):
         m_low = music.lower()
         if m_low == "auto" or m_low.startswith("synth"):
             mood = music.split(":", 1)[1].strip() if ":" in music else "cosmic"
@@ -183,6 +187,7 @@ def mix_audio(narration_wav, has_voice, music, level_db, duration, out_wav, lift
             while 0 < len(bed) < n:
                 bed = np.vstack([bed, bed])
             bed = fit_length(bed, n)
+    if music is not None:
         b = lufs(bed)
         if b > -60:
             target_lufs = (-14 + level_db) if has_voice else level_db
@@ -827,6 +832,20 @@ def build(project, style_arg=None):
         m_low = music.strip().lower()
         if m_low == "auto" or m_low.startswith("synth"):
             music = music.strip()
+        elif m_low == "pulse" or m_low.startswith("pulse:"):
+            style_name = m_low.split(":", 1)[1].strip() if ":" in m_low else "drive"
+            if style_name not in PULSE_STYLES:
+                die(f"Music: pulse style must be one of {', '.join(PULSE_STYLES)}, got '{style_name}'")
+            tempo_raw = setting(script, "music tempo")
+            bpm = float(re.findall(r"[\d.]+", tempo_raw)[0]) if tempo_raw and re.findall(r"[\d.]+", tempo_raw) else None
+            if bpm is not None and not 50 <= bpm <= 180:
+                die(f"Music tempo must be 50 to 180 BPM, got {bpm:g}")
+            try:
+                arc = parse_music_arc(setting(script, "music arc", ""))
+            except ValueError as err:
+                die(f"script.md: {err}")
+            sections = [(resolve_cue_time(anchor, scenes, words, dur), name) for name, anchor in arc]
+            music = synth_pulse_score(dur, style_name, bpm, sections, sr=SR)
         else:
             music = music if os.path.isabs(music) else os.path.join(paths["root"], music)
             if not os.path.isfile(music):

@@ -372,3 +372,261 @@ def parse_sound_line(line, line_no=0):
         elif re.fullmatch(r"\d+(?:\.\d+)?", low):
             intensity = float(low)
     return {"anchor": anchor, "kind": kind, "intensity": intensity, "duration": duration, "pan": pan, "line": line_no}
+
+
+# ---------- rhythmic "pulse" score (Music: pulse[:style]) ----------
+
+PULSE_STYLES = {
+    # style: default bpm, default mode, swing (0.5 = straight), short description
+    "drive": {"bpm": 112, "mode": "minor", "swing": 0.5, "desc": "four-on-the-floor launch energy"},
+    "lofi": {"bpm": 84, "mode": "major", "swing": 0.62, "desc": "swung boom-bap, soft keys, vinyl"},
+    "piano": {"bpm": 76, "mode": "major", "swing": 0.5, "desc": "gentle piano arpeggios, no drums until the peak"},
+    "tech": {"bpm": 124, "mode": "minor", "swing": 0.5, "desc": "precise 16th arps, tight hats, sub bass"},
+    "playful": {"bpm": 118, "mode": "major", "swing": 0.55, "desc": "bouncy marimba, claps, pizzicato bass"},
+}
+# section name -> (energy 0..3, mode override or None)
+PULSE_SECTIONS = {
+    "intro": (1, None), "tension": (1, "minor"), "build": (2, "minor"), "drive": (2, None),
+    "drop": (0, None), "quiet": (0, None), "lift": (3, "major"), "peak": (3, "major"),
+    "calm": (1, "major"), "outro": (-1, "major"),
+}
+_PROG = {
+    "minor": [(45, (57, 60, 64)), (41, (57, 60, 65)), (48, (55, 60, 64)), (43, (55, 59, 62))],   # Am F C G
+    "major": [(48, (60, 64, 67)), (43, (59, 62, 67)), (45, (57, 60, 64)), (41, (57, 60, 65))],   # C G Am F
+}
+_PROG7 = {   # jazzier voicings for lofi / piano
+    "minor": [(45, (55, 60, 64, 67)), (38, (53, 57, 60, 64)), (43, (53, 59, 62, 65)), (48, (55, 59, 64, 67))],  # Am7 Dm9 G9 Cmaj7
+    "major": [(41, (57, 60, 64, 67)), (43, (55, 59, 62, 65)), (40, (55, 59, 62, 67)), (45, (55, 60, 64, 67))],  # Fmaj7 G7 Em7 Am7
+}
+
+
+def _midi_hz(m):
+    return 440.0 * 2.0 ** ((m - 69) / 12.0)
+
+
+def _env(n, attack, decay, sustain=0.0, sr=SR):
+    t = np.arange(n) / sr
+    e = np.minimum(1.0, t / max(attack, 1e-4)) * (sustain + (1.0 - sustain) * np.exp(-t / max(decay, 1e-4)))
+    r = min(n, int(0.02 * sr))
+    if r > 1:
+        e[-r:] *= np.linspace(1.0, 0.0, r)
+    return e
+
+
+class _Bus:
+    def __init__(self, n, sr):
+        self.l = np.zeros(n)
+        self.r = np.zeros(n)
+        self.n, self.sr = n, sr
+
+    def add(self, sig, t, pan=0.0, gain=1.0):
+        i = int(round(t * self.sr))
+        if i >= self.n or i + len(sig) <= 0:
+            return
+        if i < 0:
+            sig, i = sig[-i:], 0
+        sig = sig[: self.n - i] * gain
+        self.l[i:i + len(sig)] += sig * np.sqrt(0.5 * (1.0 - pan))
+        self.r[i:i + len(sig)] += sig * np.sqrt(0.5 * (1.0 + pan))
+
+
+def _kick(sr, punch=1.0):
+    n = int(0.34 * sr); t = np.arange(n) / sr
+    f = 46 + 120 * punch * np.exp(-t * 30)
+    return np.sin(2 * np.pi * np.cumsum(f) / sr) * np.exp(-t * 9)
+
+
+def _noise_hit(rng, sr, dur, decay, hp=True):
+    n = int(dur * sr)
+    x = rng.standard_normal(n)
+    if hp:
+        x = np.diff(np.concatenate([[0.0], x]))
+    return x * np.exp(-np.arange(n) / sr / decay)
+
+
+def _snare(rng, sr):
+    n = int(0.22 * sr); t = np.arange(n) / sr
+    return 0.5 * _noise_hit(rng, sr, 0.22, 0.05) + 0.5 * np.sin(2 * np.pi * 190 * t) * np.exp(-t * 30)
+
+
+def _clap(rng, sr):
+    n = int(0.25 * sr); t = np.arange(n) / sr
+    x = np.diff(np.concatenate([[0.0], rng.standard_normal(n)]))
+    e = sum(np.exp(-np.maximum(0.0, t - o) * 60) * (t >= o) for o in (0.0, 0.011, 0.022)) + 0.6 * np.exp(-t * 14)
+    return x * e * 0.6
+
+
+def _tone(midi, dur, sr, partials=((1, 1.0), (2, 0.35)), attack=0.004, decay=0.25, sustain=0.0, square=0.0):
+    n = max(1, int(dur * sr)); t = np.arange(n) / sr; f = _midi_hz(midi)
+    x = sum(a * np.sin(2 * np.pi * f * k * t) for k, a in partials)
+    if square:
+        x = x + square * np.sign(np.sin(2 * np.pi * f * t))
+    return x * _env(n, attack, decay, sustain, sr)
+
+
+def _pad(midis, dur, sr, rng):
+    n = max(1, int(dur * sr)); t = np.arange(n) / sr
+    x = np.zeros(n)
+    for m in midis:
+        for det in (-0.1, 0.0, 0.1):
+            f = _midi_hz(m + det)
+            x += np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) + 0.25 * np.sin(2 * np.pi * 2 * f * t)
+    a = np.minimum(1.0, t / 0.5) * np.minimum(1.0, (dur - t) / 0.5)
+    return x * np.clip(a, 0, 1) / max(1, len(midis) * 3)
+
+
+def _riser(rng, dur, sr):
+    n = max(1, int(dur * sr)); t = np.arange(n) / sr
+    sweep = np.sin(2 * np.pi * np.cumsum(300 + 2600 * (t / dur) ** 2) / sr)
+    return (0.5 * rng.standard_normal(n) * 0.25 + sweep * 0.3) * (t / dur) ** 2.5
+
+
+def parse_music_arc(spec):
+    """'tension@0, drive@s02, drop@s03, lift@s03:sign, outro@s08:start' -> [(name, anchor), ...]."""
+    out = []
+    for part in (spec or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, _, anchor = part.partition("@")
+        name = name.strip().lower()
+        if name not in PULSE_SECTIONS:
+            raise ValueError(f"Music arc section '{name}' must be one of {', '.join(PULSE_SECTIONS)}")
+        anchor = anchor.strip() or "0"
+        if not anchor.startswith("@") and not re.fullmatch(r"\d+(?:\.\d+)?", anchor):
+            anchor = "@" + anchor
+        out.append((name, anchor))
+    return out
+
+
+def synth_pulse_score(duration, style="drive", bpm=None, sections=None, sr=SR):
+    """Rhythmic music bed that follows the story arc.
+    sections: [(start_seconds, name), ...] with names from PULSE_SECTIONS; default intro -> drive -> outro."""
+    style = (style or "drive").lower()
+    if style not in PULSE_STYLES:
+        raise ValueError(f"pulse style must be one of {', '.join(PULSE_STYLES)}, got '{style}'")
+    cfg = PULSE_STYLES[style]
+    bpm = float(bpm or cfg["bpm"])
+    beat = 60.0 / bpm
+    n = max(1, int(round(duration * sr)))
+    rng = np.random.default_rng(int(hashlib.md5(f"{style}{bpm}".encode()).hexdigest()[:8], 16))
+    bus = _Bus(n, sr)
+    if not sections:
+        sections = [(0.0, "intro"), (min(duration, 4 * beat * 2), "drive")]
+        if duration > 8 * beat * 2:
+            sections.append((max(0.0, duration - 4 * beat * 2), "outro"))
+    sections = sorted((max(0.0, float(t)), nm) for t, nm in sections if t < duration)
+    if not sections or sections[0][0] > 0.05:
+        sections.insert(0, (0.0, "intro"))
+    prog_bank = _PROG7 if style in ("lofi", "piano") else _PROG
+    kick_s, clap_s, snare_s = _kick(sr), _clap(rng, sr), _snare(rng, sr)
+    prev_energy = 0
+    for si, (t0, name) in enumerate(sections):
+        t1 = sections[si + 1][0] if si + 1 < len(sections) else duration
+        energy, mode = PULSE_SECTIONS[name]
+        mode = mode or cfg["mode"]
+        prog = prog_bank[mode]
+        if energy == -1:   # outro: one hit, then the tonic rings out
+            root, tones = prog[0]
+            bus.add(kick_s, t0, gain=1.1)
+            bus.add(_pad([root + 12] + list(tones), max(0.5, t1 - t0), sr, rng), t0, gain=1.4)
+            bus.add(_tone(root, min(3.0, t1 - t0), sr, decay=1.2), t0, gain=0.5)
+            continue
+        if energy >= 2 and prev_energy < 2:
+            bus.add(kick_s, t0, gain=1.15)
+        if si + 1 < len(sections) and PULSE_SECTIONS[sections[si + 1][1]][0] >= 2 and energy <= 1:
+            rdur = min(2.0, t1 - t0)
+            bus.add(_riser(rng, rdur, sr), t1 - rdur, gain=0.7)
+        gain = 1.12 if energy == 3 else 1.0
+        bar = 4 * beat
+        b = 0
+        tb = t0
+        while tb < t1 - 0.02:
+            root, tones = prog[b % len(prog)]
+            bar_len = min(bar, t1 - tb)
+            bus.add(_pad(tones, bar_len, sr, rng), tb, gain=(0.55 if energy == 0 else 0.9) * gain)
+            for k in range(4):
+                tk = tb + k * beat
+                if tk >= t1 - 0.02:
+                    break
+                off = tk + beat * cfg["swing"]   # swung offbeat
+                if style == "piano":
+                    arp = list(tones) + [tones[1] + 12]
+                    if energy >= 1:
+                        for e8 in range(2):
+                            bus.add(_tone(arp[(k * 2 + e8) % len(arp)] + 12, beat * 1.5, sr, ((1, 1), (2, .4), (3, .15), (4, .08)), 0.003, 0.6),
+                                    tk + e8 * beat / 2, pan=-0.3 + 0.2 * e8, gain=0.22 * gain)
+                    if k == 0:
+                        bus.add(_tone(root, bar_len, sr, decay=1.5), tk, gain=0.35 * gain)
+                    if energy == 3 and k in (0, 2):
+                        bus.add(kick_s, tk, gain=0.35)
+                    continue
+                if energy == 0:
+                    continue
+                # drums
+                if style == "drive":
+                    if energy >= 2 or k in (0, 2):
+                        bus.add(kick_s, tk, gain=0.85 * gain)
+                    bus.add(_noise_hit(rng, sr, 0.1, 0.035) * 0.3, off, pan=0.35, gain=gain)
+                    if energy >= 2 and k in (1, 3):
+                        bus.add(clap_s, tk, pan=-0.1, gain=0.32 * gain)
+                elif style == "lofi":
+                    if k == 0 or (k == 2 and energy >= 2):
+                        bus.add(kick_s, tk, gain=0.7)
+                    if k == 2 and energy >= 2:
+                        bus.add(kick_s, off, gain=0.45)
+                    if k in (1, 3):
+                        bus.add(snare_s, tk, gain=0.35 * gain)
+                    bus.add(_noise_hit(rng, sr, 0.08, 0.02) * 0.22, tk, pan=0.3)
+                    bus.add(_noise_hit(rng, sr, 0.08, 0.02) * 0.16, off, pan=0.3)
+                elif style == "tech":
+                    if k in (0, 2) or energy >= 3:
+                        bus.add(kick_s, tk, gain=0.8 * gain)
+                    for s16 in range(4):
+                        bus.add(_noise_hit(rng, sr, 0.05, 0.012) * (0.22 if s16 % 2 else 0.12), tk + s16 * beat / 4, pan=0.4)
+                elif style == "playful":
+                    if k in (0, 2):
+                        bus.add(kick_s, tk, gain=0.75 * gain)
+                    if k in (1, 3) and energy >= 2:
+                        bus.add(clap_s, tk, gain=0.3 * gain)
+                    bus.add(_noise_hit(rng, sr, 0.06, 0.02) * 0.18, off, pan=0.35)
+                # bass
+                if style == "lofi":
+                    if k in (0, 2):
+                        bus.add(_tone(root, beat * 1.6, sr, ((1, 1), (2, .2)), 0.01, 0.5), tk, gain=0.35)
+                elif style == "playful":
+                    bus.add(_tone(root + (12 if k % 2 else 0), beat * 0.5, sr, ((1, 1), (2, .5), (3, .2)), 0.002, 0.08), tk, gain=0.33 * gain)
+                elif style == "tech":
+                    bus.add(_tone(root - 12, beat * 0.95, sr, ((1, 1),), 0.003, 0.4, 0.6), tk, gain=0.3 * gain)
+                else:
+                    for e8 in range(2 if energy >= 2 else 1):
+                        bus.add(_tone(root + 12 * e8, beat / 2 * 0.95, sr, ((1, 1), (2, .35)), 0.004, 0.18, 0.3, 0.12),
+                                tk + e8 * beat / 2, gain=0.32 * gain)
+                # chords / melody
+                arp = list(tones) + [tones[0] + 12]
+                if style == "lofi" and k in (0, 2):
+                    bus.add(sum(_tone(m, beat * 1.9, sr, ((1, 1), (3, .12), (7, .03)), 0.01, 0.9) for m in tones) * 0.5,
+                            tk + 0.02, pan=-0.2, gain=0.2)
+                if energy >= 3 or (style == "tech" and energy >= 2):
+                    if style == "playful":
+                        bus.add(_tone(arp[k % len(arp)] + 12, beat * 0.6, sr, ((1, 1), (4, .45), (10, .1)), 0.001, 0.09),
+                                off, pan=0.4, gain=0.35)
+                    else:
+                        steps = 4
+                        for s16 in range(steps):
+                            bus.add(_tone(arp[(k * steps + s16) % len(arp)] + 12, beat / steps * 1.5, sr,
+                                          ((1, 1), (2, .45), (3, .25), (4, .12)), 0.002, 0.12),
+                                    tk + s16 * beat / steps, pan=0.5 if s16 % 2 else -0.5, gain=0.13)
+            b += 1
+            tb += bar
+        prev_energy = energy
+    if style == "lofi":   # vinyl crackle bed
+        crack = np.zeros(n)
+        idx = rng.integers(0, n, size=int(duration * 18))
+        crack[idx] = rng.uniform(-1, 1, size=len(idx))
+        bus.l += crack * 0.05
+        bus.r += np.roll(crack, 37) * 0.05
+    bed = np.column_stack([bus.l, bus.r])
+    bed = np.tanh(bed * 1.5) / 1.5
+    peak = np.max(np.abs(bed)) + 1e-9
+    return _fade_edges(bed / peak * 0.5, attack_s=0.02, release_s=1.0, sr=sr)

@@ -2,6 +2,8 @@
 import json, os, subprocess, sys, tempfile, unittest
 from unittest import mock
 
+import numpy as np
+
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS_DIR = os.path.join(REPO_ROOT, "skills", "video-explainer", "scripts")
 sys.path.insert(0, SCRIPTS_DIR)
@@ -315,6 +317,31 @@ Captions: off
             self.assertLessEqual(float(abs(buf).max()), 1.0)
         bed = sfx.synth_ambient_score(3.0, mood="cosmic")
         self.assertEqual(bed.shape, (3 * sfx.SR, 2))
+
+    def test_pulse_score_styles_arc_and_determinism(self):
+        arc = sfx.parse_music_arc("tension@0, drive@s02, drop@s02:iron-0.5, lift@s02:iron, outro@8.0")
+        self.assertEqual([n for n, _ in arc], ["tension", "drive", "drop", "lift", "outro"])
+        self.assertEqual(arc[1][1], "@s02")
+        with self.assertRaises(ValueError):
+            sfx.parse_music_arc("verse@s01")
+        sections = [(0.0, "tension"), (2.0, "drive"), (4.5, "drop"), (5.5, "lift"), (8.0, "outro")]
+        beds = {}
+        for style in sfx.PULSE_STYLES:
+            bed = sfx.synth_pulse_score(9.0, style, sections=sections)
+            self.assertEqual(bed.shape, (9 * sfx.SR, 2))
+            self.assertTrue(np.isfinite(bed).all())
+            self.assertLessEqual(float(abs(bed).max()), 1.0)
+            beds[style] = bed
+        # The drop is quieter than the lift
+        def rms(b, a, z):
+            return float(np.sqrt(np.mean(b[int(a * sfx.SR):int(z * sfx.SR)] ** 2)))
+        self.assertLess(rms(beds["drive"], 4.6, 5.3), rms(beds["drive"], 6.0, 7.5))
+        # Deterministic, and styles differ
+        np.testing.assert_array_equal(beds["lofi"], sfx.synth_pulse_score(9.0, "lofi", sections=sections))
+        self.assertFalse(np.allclose(beds["drive"], beds["piano"]))
+        self.assertEqual(sfx.synth_pulse_score(6.0, "tech", bpm=100).shape, (6 * sfx.SR, 2))
+        with self.assertRaises(ValueError):
+            sfx.synth_pulse_score(3.0, "polka")
 
     def test_stage_js_exports_drift_and_stage_css_classes(self):
         stage_js_path = os.path.join(REPO_ROOT, "skills", "video-explainer", "assets", "stage.js")
