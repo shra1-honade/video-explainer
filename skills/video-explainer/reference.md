@@ -108,6 +108,16 @@ Sound effects: on
 - Proof: 92% of forms signed same day (Northside Dental pilot, Q3 2026)
 - CTA: Start free at signflow.example
 
+## Treatment
+- Signals: overwhelm -> calm; clinic staff; brand teal; paper is the enemy
+- Concept: one continuous take across Maya's desk as the paper pile clears into a single phone
+- Palette: warm paper (`paper` preset) with ink line art; brand teal appears only once the product does
+- Type: short labels that support the visuals; one hero number at the payoff
+- Editing: a single camera path (whips and push-ins), no hard cuts
+- Motion: gentle `power2`/`sine` eases; only the stamp and the counter snap
+- Sound: `synth:warm` pad with a `Music lift` on the reveal
+- Differs from last project by: one-take paper desk instead of color-blocked hard cuts
+
 ## Narration
 - s01: Every Monday, Maya loses six hours chasing consent forms.
 - s02: Printouts, voicemails, a patient who swears he signed it already.
@@ -134,7 +144,7 @@ Sound effects: on
 - @s06:ninety-two: chime 0.8
 ```
 
-`## Brief` is free-form notes for you and the reviewer (the parser ignores unknown sections). Keep it so the review loop can check story points against it.
+`## Brief` and `## Treatment` are free-form notes for you and the reviewer (the parser ignores unknown sections). Keep them so the review loop can check story points and the look against them.
 
 ### Settings
 
@@ -291,6 +301,47 @@ Auto-injected when `Mode: 3d` or `Studio3D` / `THREE.` appears in `graphics/*.ht
   </div>
 </template>
 ```
+
+## Treatment toolbox
+
+Building blocks for the editing grammar and look a `## Treatment` chooses. Mix them; none is a default.
+
+### Editing grammars
+
+- **One continuous take:** a single world inside `#cam`, with the camera traveling between areas via `camTo`, `whipTo`, and `zoomThrough` (the `world.html` example under Mode 1). Suits calm, trustworthy, or systems stories.
+- **Hard-cut montage:** each shot is a full-frame layer inside `#cam` (`position:absolute; left:-960px; top:-497px; width:1920px; height:1080px; overflow:hidden`) with its own background. Toggle visibility on cue words:
+
+  ```js
+  const shots = [["#A1", 0], ["#A2", stage.cue("s01", "maya", 0.9)], ["#B1", stage.scene("s02").start]];
+  shots.forEach(([sel, t0], i) => {
+    const t1 = i + 1 < shots.length ? shots[i + 1][1] : stage.duration + 1;
+    gsap.set(sel, { autoAlpha: i === 0 ? 1 : 0 });
+    if (i > 0) stage.tl.set(sel, { autoAlpha: 1 }, t0);
+    stage.tl.set(sel, { autoAlpha: 0 }, t1);
+    stage.tl.set(stage.camPose, { scale: 1 }, t0); stage.tl.set("#cam-pivot", { scale: 1 }, t0);
+    stage.camTo(t0 + 0.001, { scale: 1.045, dur: Math.max(0.3, t1 - t0), ease: "none" });   // slow push per shot
+  });
+  ```
+
+  For a snap-zoom on the cut, set scale `1.09` at `t0`, then `camTo(t0, { scale: 1, dur: 0.4, ease: "expo.out" })`.
+- **Match cut:** end shot A and start shot B with a shared shape in the same frame position and size (a clock face becomes a notification badge, a coin becomes a button), then cut on the spoken word.
+- **Shape wipe:** reveal the next layer through a shape taken from the concept: `stage.tl.fromTo("#B", { clipPath: "circle(0% at 50% 46%)" }, { clipPath: "circle(80% at 50% 46%)", duration: 0.6, ease: "expo.out", immediateRender: false }, t)`. Use `inset()` or `polygon()` for doors, pages, or bars.
+- **Split screen:** "before" and "after" side by side in one shot, with a divider whose `clipPath: inset(0 X% 0 0)` sweeps across as the narration turns.
+
+### Look and motion
+
+- **Word-by-word type:** wrap words in `<span>` inside a flex row and `stage.kineticPunch("#w1", stage.cue("s01", "every"), { y: 40, fromScale: 1.25, dur: 0.32 })` for each word.
+- **3D-tilted product UI:** `gsap.set("#win", { transformPerspective: 2000, rotationX: 18, rotationY: 14 })`, then `stage.tl.to("#win", { rotationX: 0, rotationY: 0, duration: 1.4, ease: "power3.out" }, t)` as the shot opens. These are GSAP properties, so no CSS `transform` rule is needed.
+- **Cursor and taps:** an SVG arrow moved with `stage.tl.to("#cur", { x, y, duration, ease: "power2.inOut" }, t)`, plus a ripple via `popIn` and then `fadeOut`. Draw a scan beam with a gradient bar tweened across a document.
+- **Drifting light:** large `radial-gradient` circles marked `data-layout-ignore`, moved by setting `style.left` / `style.top` from `stage.onTick(t => ...)` with `Math.sin(t * k + phase)`, so they stay deterministic on seek.
+- **Progress ring for a proof number:** an SVG circle with `stroke-dasharray` equal to its circumference, tweened via `attr: { "stroke-dashoffset": ... }` alongside `stage.counter`.
+
+### QA gotchas for bold looks
+
+- **Near-black shots:** `qa.py` runs `blackdetect` (`pix_th=0.08`) and fails when about 98% of a frame is near black. Put real content or a soft center glow on dark shots.
+- **"Before" and "after" states in the same place:** fade the old element out before the new one pops in, or the layout check reports overlapping text. Mark intentional overlaps such as stamps with `data-layout-allow-overlap`.
+- **White text on bright brand colors** often fails WCAG AA. Use a deeper shade of the brand color for the field, or dark text.
+- **Music with a pulse:** when the treatment needs rhythm and the user has no track, generate a WAV that follows the arc (for example the numpy generator in `demo/signflow-demo/make_music.py` in the skill's repository) and set `Music: media/music.wav`.
 
 ## `style.json` and themes
 

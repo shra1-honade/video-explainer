@@ -18,6 +18,16 @@ Sound effects: on
 - Proof: 92% of forms back the same day (ILLUSTRATIVE: SignFlow is a fictional sample product)
 - CTA: Start free at signflow.example
 
+## Treatment
+- Signals: frustration -> relief; front-desk staff at a busy clinic; brand teal; paper is the enemy
+- Concept: the paper chaos collapses into one calm screen (paper and clutter in the pain, clean glass UI in the fix)
+- Palette: "before" in loud flat fields (coral, amber, purple, ink) -> "after" in brand teal with soft mint light
+- Type: heavy grotesk, 130 to 300px, word-by-word on spoken words; small UI type only inside product shots
+- Editing: hard-cut montage (~1s) through the stakes, one held near-silent beat, a disc wipe into the reveal, longer settled product shots
+- Motion: snappy expo/back in the pain, smooth power3 settles and 3D-tilt-to-flat in the product
+- Sound: ticking-clock tension -> driving minor groove -> drop -> bright major lift at the reveal, 112 BPM (make_music.py)
+- Differs from last project by: color-blocked hard cuts instead of the earlier dark blueprint one-take
+
 ## Narration
 - s01: Every Monday, Maya loses six hours chasing consent forms.
 - s02: She runs the front desk at a busy dental clinic. Clipboards. Voicemails. A patient in the chair who swears he already signed. And when a form goes missing, the appointment slips.
