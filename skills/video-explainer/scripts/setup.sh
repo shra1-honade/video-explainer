@@ -39,6 +39,17 @@ if [ ! -f "$THREE_CACHE" ] && command -v curl >/dev/null; then
   curl -fsSL "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js" -o "$THREE_CACHE" 2>/dev/null || rm -f "$THREE_CACHE"
 fi
 
+GSAP_VER=3.14.2
+GSAP_CACHE="$HOME/.cache/video-explainer/vendor/gsap-$GSAP_VER.min.js"
+if [ ! -s "$GSAP_CACHE" ] && command -v curl >/dev/null; then
+  mkdir -p "$(dirname "$GSAP_CACHE")"
+  if ! curl -fsSL "https://cdn.jsdelivr.net/npm/gsap@$GSAP_VER/dist/gsap.min.js" -o "$GSAP_CACHE.part" 2>/dev/null; then
+    curl -fsSL "https://registry.npmjs.org/gsap/-/gsap-$GSAP_VER.tgz" 2>/dev/null \
+      | tar -xzO package/dist/gsap.min.js > "$GSAP_CACHE.part" 2>/dev/null || true
+  fi
+  if [ -s "$GSAP_CACHE.part" ]; then mv "$GSAP_CACHE.part" "$GSAP_CACHE"; else rm -f "$GSAP_CACHE.part"; fi
+fi
+
 if [ "$WITH_VOICE" = 1 ]; then
   if ! "$VENV_PY" -c "import kokoro_onnx, soundfile" 2>/dev/null; then
     if command -v uv >/dev/null; then

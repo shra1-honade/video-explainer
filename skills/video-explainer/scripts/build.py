@@ -1,7 +1,7 @@
 """Build script.md into the HyperFrames project (PROJECT/hf) that render.py renders.
 Supports 16:9 (default), 9:16, and 1:1, visual modes (motion, illustrated, 3d), optional voiceover,
 optional music/SFX, captions, built-in primitives, webpage/receipt captures, and bespoke graphics."""
-import hashlib, html, json, os, re, shutil, subprocess, urllib.request
+import hashlib, html, io, json, os, re, shutil, subprocess, tarfile, urllib.request
 
 import numpy as np
 from common import (FPS, SKILL_DIR, captions_enabled, die, frames, load_style, parse_script, probe,
@@ -11,6 +11,10 @@ from sfx import resolve_cue_time, synth_ambient_score, synth_cue
 SR = 48000
 THREE_CDN = "https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"
 THREE_CACHE = os.path.expanduser("~/.cache/video-explainer/vendor/three.min.js")
+GSAP_VERSION = "3.14.2"
+GSAP_CDN = f"https://cdn.jsdelivr.net/npm/gsap@{GSAP_VERSION}/dist/gsap.min.js"
+GSAP_NPM = f"https://registry.npmjs.org/gsap/-/gsap-{GSAP_VERSION}.tgz"
+GSAP_CACHE = os.path.expanduser(f"~/.cache/video-explainer/vendor/gsap-{GSAP_VERSION}.min.js")
 EASE = "(3*pow(min(t/{d},1),2)-2*pow(min(t/{d},1),3))"   # smoothstep for page drift
 
 
@@ -330,6 +334,45 @@ def _ensure_three_script_src(A):
     return THREE_CDN
 
 
+def _fetch_gsap():
+    """Cache gsap locally (jsDelivr, then the npm registry tarball) so renders work offline or behind firewalls."""
+    if os.path.isfile(GSAP_CACHE):
+        return True
+    data = None
+    try:
+        with urllib.request.urlopen(GSAP_CDN, timeout=15) as resp:
+            data = resp.read()
+    except Exception:
+        pass
+    if not data or len(data) < 50_000:
+        data = None
+        try:
+            with urllib.request.urlopen(GSAP_NPM, timeout=30) as resp:
+                tgz = resp.read()
+            with tarfile.open(fileobj=io.BytesIO(tgz), mode="r:gz") as tf:
+                data = tf.extractfile("package/dist/gsap.min.js").read()
+        except Exception:
+            data = None
+    if not data or len(data) < 50_000:
+        return False
+    os.makedirs(os.path.dirname(GSAP_CACHE), exist_ok=True)
+    tmp = GSAP_CACHE + ".part"
+    open(tmp, "wb").write(data)
+    os.replace(tmp, GSAP_CACHE)
+    return True
+
+
+def _ensure_gsap(A):
+    """Copy cached gsap into hf/assets/. Returns True when the local copy is available, else callers use GSAP_CDN."""
+    dst = os.path.join(A, "gsap.min.js")
+    if os.path.isfile(dst):
+        return True
+    if _fetch_gsap():
+        shutil.copy2(GSAP_CACHE, dst)
+        return True
+    return False
+
+
 def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev_card, js, sfx, visual_mode="motion"):
     v, sid = sc["visual"], sc["id"]
     vt = v["type"]
@@ -354,7 +397,7 @@ def render_primitive(sc, i, t0, d, W, H, safe_w, safe_h, A, hf, final_rows, prev
         if uses_stage and "stage.js" not in text:
             inject_parts.extend([
                 '<link rel="stylesheet" href="../assets/stage.css">',
-                '<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>',
+                f'<script src="{"../assets/gsap.min.js" if _ensure_gsap(A) else GSAP_CDN}"></script>',
                 '<script src="../assets/explainer-data.js"></script>',
                 '<script src="../assets/stage.js"></script>',
             ])
@@ -825,6 +868,7 @@ def build(project, style_arg=None):
 
     scale_css = "0.78" if portrait else ("0.84" if square else "1")
     page = PAGE.format(
+        gsap_src="assets/gsap.min.js" if _ensure_gsap(A) else GSAP_CDN,
         dur=f"{(total - 0.25) / FPS:.4f}",
         W=W, H=H, faces=face_css,
         bg=css_color(th["background"]),
@@ -864,7 +908,7 @@ def build(project, style_arg=None):
 PAGE = """<!DOCTYPE html>
 <html><head><meta charset="UTF-8"><title>Explainer</title>
 <link rel="stylesheet" href="assets/stage.css">
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<script src="{gsap_src}"></script>
 <script src="assets/explainer-data.js"></script>
 <script src="assets/stage.js"></script>
 <style>
