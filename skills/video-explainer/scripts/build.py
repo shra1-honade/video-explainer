@@ -637,6 +637,7 @@ def build(project, style_arg=None):
         "duration": round(dur, 4),
         "mode": script["mode"],
         "audience": script["audience"],
+        "story": script["story"],
         "scenes": [{"id": s["id"], "start": s["start"], "end": s["end"]} for s in scenes],
         "words": words,
     }

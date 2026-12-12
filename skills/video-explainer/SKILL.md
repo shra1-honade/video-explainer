@@ -1,45 +1,87 @@
 ---
 name: video-explainer
-description: "Turn any topic, article, codebase, or URL into a ~1-minute explainer video (60 to 75s target, 2-minute max) in Motion (default), Illustrated, or 3D style with web media, optional voiceover, synchronized captions, and a frame-pinned browser review page. Use when someone wants an animated explainer video."
+description: "Turn a product, topic, article, codebase, or URL into a ~1-minute narrated video (60 to 75s target, 2-minute max): a story-driven customer demo, a customer success story, or an explainer, in Motion (default), Illustrated, or 3D style with real product captures, web media, voiceover, synchronized captions, and a frame-pinned browser review page. Use when someone wants a product demo video, sales or launch walkthrough, customer story, or animated explainer."
 ---
 
 # Video Explainer
 
-Input: a topic, article, codebase, or rough notes. Output: a single `renders/<slug>-vN.mp4` at 1920x1080 (`16:9`) and 30 fps (or `9:16` / `1:1` when requested), plus the `script.md`, `media/`, and `graphics/` files that produced it (pass `--share` to `render.py` only when a smaller 720p copy in `renders/share/` is requested).
+Input: a product (URL, screenshots, screen recordings, docs), a customer story, a topic, article, codebase, or rough notes. Output: a single `renders/<slug>-vN.mp4` at 1920x1080 (`16:9`) and 30 fps (or `9:16` / `1:1` when requested), plus the `script.md`, `media/`, and `graphics/` files that produced it (pass `--share` to `render.py` only when a smaller 720p copy in `renders/share/` is requested).
 
 You write the script, narration, and scene code; the scripts fetch media, synthesize voice, align words, compile HyperFrames, render MP4, run 10-check QA, and serve the review page. Commands, `script.md` syntax, engine APIs, and `style.json` keys live in [reference.md](reference.md).
 
 On first use, run `setup.sh` (or `setup.sh --voice` when using spoken narration). If tools are missing, list them and ask before installing. Put optional `GEMINI_API_KEY=...` in `~/.config/video-explainer/.env` rather than chat.
 
-## 1. Pick a visual mode
+## 1. Pick the story and the visual mode
 
-Support three visual modes (`Mode:` in `script.md`, default `motion`):
+**Story** (`Story:` in `script.md`) decides the narrative arc. Infer it from the request and the materials:
 
-1. **Motion (default)** (`Mode: motion`): Full-frame 2D kinetic graphics, live SVG routes and charts, CSS 3D cards or devices, and documentary press clippings on `ExplainerStage`. Fastest and cheapest.
-2. **Illustrated** (`Mode: illustrated`): Hand-drawn picture-book animation with gouache, pastel, paper grain, 10 fps line boil, and word-synced characters on `StoryBrush` and `IllustratedStage`. Uses about 6x the tokens of Motion.
-3. **3D** (`Mode: 3d`): Single-take Three.js camera flythroughs with studio lighting, bloom, camera-facing labels, and optional Blender meshes on `Studio3D`. Uses about 7x the tokens of Motion.
+- **`demo`**: the user shows a product to customers, prospects, or stakeholders ("demo", "walkthrough", "launch video", "pitch", "show what our app does", a product URL or screen recording). Treat any request about the user's own product as a demo.
+- **`case study`**: a real customer's before-and-after ("customer story", "testimonial", "how Acme used us").
+- **`explainer`** (default): teaches how something works, with no product to sell.
 
-If the user already named a mode or asked to run with defaults, proceed immediately (`Mode: motion`, captions on). Otherwise, show the numbered list above with its token costs, ask whether they want burned-in captions (on by default), and wait for their reply before building.
+**Visual mode** (`Mode:`, default `motion`):
 
-## 2. Research, source media, and write `script.md`
+1. **Motion (default)** (`Mode: motion`): Full-frame 2D kinetic graphics, live SVG routes and charts, CSS 3D cards or devices, and documentary press clippings on `ExplainerStage`. Fastest and cheapest, and the best fit for demos because real UI captures stay crisp.
+2. **Illustrated** (`Mode: illustrated`): Hand-drawn picture-book animation with gouache, pastel, paper grain, 10 fps line boil, and word-synced characters on `StoryBrush` and `IllustratedStage`. Good for persona-driven "day in the life" stories. Uses about 6x the tokens of Motion.
+3. **3D** (`Mode: 3d`): Single-take Three.js camera flythroughs with studio lighting, bloom, camera-facing labels, and optional Blender meshes on `Studio3D`. Good for hardware or launch reveals. Uses about 7x the tokens of Motion.
+
+If the user already named a mode or asked to run with defaults, proceed immediately (`Mode: motion`, captions on). Otherwise, show the numbered list above with its token costs, ask whether they want burned-in captions (on by default), and wait for their reply before building. For `demo` and `case study`, put the story brief questions (section 2) in that same message so the user answers once.
+
+## 2. Build the story brief (`demo` and `case study`)
+
+A demo is a story about a customer, with the product as the turning point. Before writing, fill this five-line brief from the user's materials. In one message, ask only for the lines you can't fill:
+
+1. **Protagonist:** who the viewer should see themselves as (role, team, company type). Give them a first name (for example, "Maya, an ops lead at a 40-person clinic"). Use real customer names and logos only when the user supplies them and confirms that permission exists.
+2. **Pain:** the moment it hurts, in the customer's own words, with a concrete cost (hours, dollars, missed deals, angry patients).
+3. **The one workflow:** the single product flow that removes that pain, in 3 to 5 on-screen steps. Leave out everything else; a demo that tours every feature tells no story.
+4. **Proof:** one outcome number or real quote, plus where it comes from. Never invent metrics, logos, or testimonials. If proof is missing, write a clearly marked `[PLACEHOLDER: ...]` and flag it to the user before the final render.
+5. **Call to action:** the single next step (book a demo, start a trial, visit a URL) and the logo, URL, or QR to show on the end card.
+
+Default `Audience: customer` for `demo` and `case study`: speak in outcomes and the buyer's vocabulary, not internal feature names. Use `technical` instead when the viewers are evaluating engineers.
+
+## 3. Research, source media, and write `script.md`
 
 Create one project folder named with a short slug (`graphics/`, `media/`, `captures/`) where the user asks, else `projects_dir` from `style.json`, else the current folder.
 
-Verify every claim, number, quote, and step against the user's files or primary sources. Pull real photos, product visuals, clips, or page captures when they ground the story (`media.py image`, `media.py clip`, `capture.py`), and inspect each downloaded image so broken or irrelevant assets stay out of the render. Write `script.md`:
+Verify every claim, number, quote, and step against the user's files or primary sources. Pull real photos, product visuals, clips, or page captures when they ground the story (`media.py image`, `media.py clip`, `capture.py`), and inspect each downloaded image so broken or irrelevant assets stay out of the render. **For demos, the real product is the hero:** capture each screen of the workflow with `capture.py` (or trim the user's screen recording with `media.py clip`), crop to the part being clicked, and never mock up UI that the product doesn't have. Put the user's logo and brand colors into `media/` and a project `style.json` (`theme.accent`, `caption.emphasis`).
 
-- **Keep runtime to 60 to 75 seconds (2-minute cap).** Target `135 to 185` spoken words across `5 to 8` scenes when voiced, or `8 to 12` beats when `Voice: none` (`45 to 60s` / `100 to 150` words for `Audience: eli5`). Stay at or under `120s` (`~260` words). When the user asks for another length, write about 2.5 spoken words per second of it and set `Max duration: <seconds>`. Cut tangents rather than rushing speech.
-- **Default to `Audience: general` (smart non-engineer).** Use plain English, concrete mental models, and everyday cause-and-effect without raw file paths, internal variable or function names, error codes, CLI flags, or unexplained acronyms in speech or visuals. Switch to `eli5` (physical metaphors, zero jargon) or `technical` (architecture names, protocols, tradeoffs) only when requested.
-- **Land the hook in 3 seconds and follow one example end-to-end.** Open with a concrete question, tension, or number that reads with the sound off, trace one specific request, dollar, star, or user through every step, and close by answering the opening question.
-- **Write clean spoken copy.** Skip throat-clearing openers, binary contrasts, colon reveals, and hype adjectives. Use short sentences and active verbs.
-- **Set audio and theme headers:** `Mode: motion | illustrated | 3d`, `Audience: general`, `Voice: kokoro:af_heart` (or `gemini:Kore`, an audio file, or `none`), `Music: synth:cosmic` (`synth:warm`, `synth:minimal`, path, or `none`), `Sound effects: on` with word-anchored `## Sound` cues (`- @s05:iron: rumble 0.8`), `Captions: auto` (or `off` when the user turned them off), and `Style: default | paper | blueprint`.
+### Story arcs
 
-Go straight from `script.md` into narration, graphics, QA, and the browser review page unless the user asked to approve the script first or requested a paid Gemini API call without a configured key.
+Plan scenes on the arc for the chosen `Story`, with time shares as a guide for a 60 to 75s video:
 
-## 3. Narrate and align
+| Beat | `demo` | `case study` | `explainer` |
+|---|---|---|---|
+| Hook (0 to 3s) | The pain as a felt moment or number: "Maya spends 6 hours a week chasing signatures." | The customer's "before" number or quote | A concrete question, tension, or number |
+| Stakes (~15%) | What the old way costs her: the spreadsheet, the 40 email threads, the deal that slips | What was at risk for their business | Why it matters |
+| Turning point (~5%) | The product enters in one line, named once, plainly | The decision to switch | The key idea |
+| Walkthrough (~45%) | The one workflow, step by step on real UI, each step narrated as what Maya **does**, then what it **gets her** | How they rolled it out, on real UI or photos | One example traced end-to-end |
+| Payoff (~20%) | The same moment from the hook, now resolved, with the proof number | The "after" number plus a real quote | Answer the opening question |
+| Close (~10%) | CTA end card: logo, one line, URL | CTA end card | One-line takeaway |
+
+The payoff must mirror the hook: the same person, the same moment, now fixed. That callback is what makes it feel like a story rather than a feature list.
+
+### Narrate like a storyteller, not a brochure
+
+- **One protagonist, one thread.** Follow the same person from pain to payoff. In demos, alternate between third person ("Maya opens...") and the viewer ("...and so can you") only at the payoff and CTA.
+- **Translate every feature into a benefit:** feature, then what it lets her do, then why it matters. "Smart routing sends each contract to the right signer, so nothing sits in an inbox overnight."
+- **Name the product at most 3 times.** Talk about what she achieves instead.
+- **Use present tense, short sentences, and concrete nouns.** Write the way a founder tells the story to one customer across the table. Skip throat-clearing openers, binary contrasts, colon reveals, superlatives ("revolutionary", "seamless", "game-changing"), and unverifiable claims.
+- **Let the turning point breathe.** Leave a short beat (an ellipsis or a sentence break) before the product appears and before the proof number, and add a `Music lift` or a `riser` → `impact` sound cue there.
+
+### Script rules
+
+- **Keep runtime to 60 to 75 seconds (2-minute cap).** Target `135 to 185` spoken words across `5 to 8` scenes when voiced, or `8 to 12` beats when `Voice: none` (`45 to 60s` / `100 to 150` words for `Audience: eli5`). Stay at or under `120s` (`~260` words). Short ads and social cuts often run `15`, `30`, or `45s`: for any other length, write about 2.5 spoken words per second and set `Max duration: <seconds>`, keeping hook, turning point, payoff, and CTA while you shrink the walkthrough. Cut tangents rather than rushing speech.
+- **Match the `Audience`.** `general` (default for explainers, smart non-engineer): plain English, concrete mental models, no raw file paths, internal names, error codes, CLI flags, or unexplained acronyms. `customer` (default for demos and case studies): the same plain English in the buyer's words, focused on time, money, risk, and outcomes. `eli5`: physical metaphors, zero jargon. `technical`: architecture names, protocols, tradeoffs.
+- **Land the hook in 3 seconds so it reads with the sound off,** and close the loop it opens.
+- **Set the headers:** `Story: explainer | demo | case study`, `Mode: motion | illustrated | 3d`, `Audience: general | customer | eli5 | technical`, `Voice: kokoro:af_heart` (warm, conversational voices such as `af_heart`, `am_adam`, or `gemini:Kore` with `Voice style: warm, confident, conversational` suit demos; or an audio file, or `none`), `Music: synth:warm` for demos (`synth:cosmic`, `synth:minimal`, path, or `none`), `Sound effects: on` with word-anchored `## Sound` cues (`- @s05:iron: rumble 0.8`), `Captions: auto` (or `off` when the user turned them off), and `Style: default | paper | blueprint` or the brand `style.json`.
+
+Go straight from `script.md` into narration, graphics, QA, and the browser review page unless the user asked to approve the script first, a `demo` or `case study` script still has a `[PLACEHOLDER]`, or the user requested a paid Gemini API call without a configured key. For demos, show the user the 5-line brief and the narration lines (not the whole file) when you share Draft 1, so they can correct story points before tweaking visuals.
+
+## 4. Narrate and align
 
 Run `narrate.py` to synthesize cached per-scene audio, trim dead air, align words with Parakeet, sync `start` and `end` times back into `script.md`, and write `work/transcript.md`. Read `work/transcript.md` before coding graphics so animations and sound cues hit exact spoken words via `stage.cue("s03", "keyword", 1.2)`.
 
-## 4. Build graphics efficiently
+## 5. Build graphics efficiently
 
 Point consecutive rows in `## Scenes` at `graphics/world.html` so `build.py` mounts one continuous composition and auto-injects `stage.css`, `stage.js`, `explainer-data.js`, plus `illustrated.js` (`Mode: illustrated`) or `three.min.js` and `studio3d.js` (`Mode: 3d`).
 
@@ -47,14 +89,15 @@ Build in one agent; the engines are designed for it. The engine APIs and a start
 
 - **Build on the engines.** Use `ExplainerStage`, `StoryBrush` / `IllustratedStage`, `Studio3D`, and `blender_export.py` instead of writing your own noise, shaders, or mesh packers.
 - **Make it a moving film, never slides.** One hero visual fills 60 to 85% of the frame and visibly transforms every 2 to 3 seconds: the camera dives, pans, or draws a live path, and objects morph rather than swap. Cards or text on a flat background with no moving hero visual read as a slide deck. Save the built-in single-beat visuals (`card:`, `flow:`, `number:`, and the rest) for one-off moments.
+- **Demo visuals: the product is the moving hero.** Put real UI captures inside a device or browser frame (`.st-phone-shell`, `.st-media-card`, `.st-3d-rig`) and have the camera push into the exact control being used as the narrator says the verb (`stage.cue("s04", "approve")` → `camTo` + `highlightSweep` or a cursor path drawn with `drawStroke`). Show the pain as a visual too: a pile of tabs, a stuttering spreadsheet, a clock spinning. Land the payoff with a `counter` on the proof number and a before/after split. End on a CTA card (logo, one-line promise, URL) readable for 3+ seconds: keep it calm with only a slow camera drift or logo shimmer, since `qa.py` flags any stretch frozen for 4s or more.
 - **Keep labels readable.** Callouts are 1 to 4 words (`28px+` labels, `88px to 160px` hero numbers) with WCAG AA contrast, above the caption band (`y < 860` on `16:9`, `y < 1400` on `9:16`).
 - **Spend tokens where they show (Illustrated and 3D).** Pick one setting and move the camera through it instead of building a new world per scene. In Illustrated, bake each prop and character once and reuse it across scenes. In 3D, use procedural meshes and turn to Blender only when sculpted or fractured geometry clearly adds value.
 - **Keep every frame deterministic on seek.** Bind updates to `stage.onTick` / `stage.onDraw` and end with `.finalize()`. Load 3D assets synchronously. Skip `Math.random()` and CSS `transform` rules on GSAP-animated elements, and put `data-layout-allow-overflow` on full-bleed `<canvas>` or offscreen art.
 
-## 5. Preview, draft, QA, review, and final
+## 6. Preview, draft, QA, review, and final
 
 1. **Token-light pre-flight:** Run `render.py "$P" --preview` (~3s) and inspect the single tiled `work/preview/contact.jpg` first to catch framing, contrast, or whiteout bugs. Open individual `work/preview/frame-*.png` files only when diagnosing a specific beat.
 2. **Draft and QA:** Run `render.py "$P" --draft` and `qa.py "$P"`. Fix any failed check (`10/10` required) and inspect `work/qa/contact.jpg` and `work/qa/opening.jpg` (plus `work/qa/cuts/*.jpg` only around suspect transitions).
-3. **Fresh-eyes check before the user sees it:** `qa.py` measures motion, not whether the video looks like slides. Give `work/qa/contact.jpg` and `work/qa/opening.jpg` to a fresh subagent with only the mode and the hook line (judge them yourself if your agent has no subagents), and ask: Does any frame read as a slide, meaning text or cards on a flat background with no moving hero visual? Do the first 15 seconds open on a striking visual that changes every 2 to 3 seconds? Does any art look like generic clip art? Fix every yes, re-render the draft, and check again.
+3. **Fresh-eyes check before the user sees it:** `qa.py` measures motion, not whether the video looks like slides. Give `work/qa/contact.jpg` and `work/qa/opening.jpg` to a fresh subagent with only the mode, the story type, and the hook line (judge them yourself if your agent has no subagents), and ask: Does any frame read as a slide, meaning text or cards on a flat background with no moving hero visual? Do the first 15 seconds open on a striking visual that changes every 2 to 3 seconds? Does any art look like generic clip art? For `demo` and `case study`, also ask: Could a buyer tell from the frames alone what pain is solved, what the product does, and what to do next? Fix every yes (and every no on the buyer question), re-render the draft, and check again.
 4. **Browser review loop:** Start `review.py "$P"` in a background shell, share its URL, and run `review.py --poll "$P/work"` in the foreground. Apply feedback, re-run `narrate.py` only if spoken words changed, render `--draft`, refresh with `review.py "$P" --no-open`, run `review.py --ack "$P/work" BATCH_ID`, and poll again until approved.
-5. **Final delivery:** Run `render.py "$P"` and `qa.py "$P"`, verify [eval.md](eval.md), ask the user to check voice pacing and mix balance, and report the final `.mp4` path, duration, and loudness. Offer to save custom theme/caption tweaks to `~/.config/video-explainer/style.json`.
+5. **Final delivery:** Run `render.py "$P"` and `qa.py "$P"`, verify [eval.md](eval.md), confirm no `[PLACEHOLDER]` text remains in narration or on screen, ask the user to check voice pacing and mix balance, and report the final `.mp4` path, duration, and loudness. Offer to save custom theme/caption tweaks to `~/.config/video-explainer/style.json`.

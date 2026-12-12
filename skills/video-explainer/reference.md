@@ -83,11 +83,65 @@ Sound effects: on
 - three-step handshake
 ```
 
+### Customer demo example (30s cut)
+
+A 76-word, 30-second social cut. For the standard 60 to 75s demo, expand the walkthrough to 3 to 5 steps and the stakes to two lines (135 to 185 words) and drop `Max duration`.
+
+```markdown
+# script.md: signflow-demo
+
+Story: demo
+Mode: motion
+Audience: customer
+Max duration: 35
+Style: style.json
+Voice: kokoro:af_heart
+Captions: auto
+Music: synth:warm
+Music lift: 17.5-20.5
+Sound effects: on
+
+## Brief
+- Protagonist: Maya, ops lead at a 40-person dental clinic
+- Pain: 6 hours a week chasing patient consent forms
+- Workflow: upload form -> auto-route to patient -> signed copy filed in chart
+- Proof: 92% of forms signed same day (Northside Dental pilot, Q3 2026)
+- CTA: Start free at signflow.example
+
+## Narration
+- s01: Every Monday, Maya loses six hours chasing consent forms.
+- s02: Printouts, voicemails, a patient who swears he signed it already.
+- s03: Then she tries SignFlow.
+- s04: She drops in the form once. Each patient gets a text with a one-tap signature.
+- s05: Signed copies file themselves into the right chart, before anyone sits in the chair.
+- s06: At Northside Dental, ninety-two percent of forms now come back the same day.
+- s07: Maya gets her Mondays back. Start free at signflow dot example.
+
+## Scenes
+| id | start | end | visual | note |
+|---|---|---|---|---|
+| s01 | auto | auto | graphic: graphics/world.html | hook: wall clock spins over paper pile |
+| s02 | auto | auto | graphic: graphics/world.html | stakes: voicemail bubbles, crumpled forms |
+| s03 | auto | auto | graphic: graphics/world.html | turning point: laptop opens, logo resolve |
+| s04 | auto | auto | graphic: graphics/world.html | real upload + phone capture in device frames |
+| s05 | auto | auto | graphic: graphics/world.html | push into the filed chart |
+| s06 | auto | auto | graphic: graphics/world.html | counter 0 -> 92% + before/after split |
+| s07 | auto | auto | graphic: graphics/world.html | callback to the Monday clock, CTA card |
+
+## Sound
+- @s03:SignFlow[-0.60]: riser 0.6
+- @s03:SignFlow: impact 0.7
+- @s06:ninety-two: chime 0.8
+```
+
+`## Brief` is free-form notes for you and the reviewer (the parser ignores unknown sections). Keep it so the review loop can check story points against it.
+
 ### Settings
 
 - `Mode`: `motion` (default; aliases `2d`, `kinetic`), `illustrated` (aliases `storybook`, `hand-drawn`), or `3d` (aliases `3d motion`, `3d studio`).
 - `Aspect`: `16:9` (`1920x1080`, default), `9:16` (`1080x1920`), or `1:1` (`1080x1080`).
-- `Audience`: `general` (default; alias `smart adult`), `eli5`, or `technical` (alias `engineer`).
+- `Story`: `explainer` (default), `demo` (aliases `customer demo`, `product demo`, `sales demo`, `walkthrough`), or `case study` (aliases `customer story`, `success story`, `testimonial`). Exposed to graphics as `window.__EXPLAINER_DATA__.story`.
+- `Audience`: `general` (default; alias `smart adult`), `customer` (aliases `buyer`, `prospect`, `executive`, `stakeholder`; the default to use for `demo` and `case study`), `eli5`, or `technical` (alias `engineer`).
 - `Max duration`: seconds (`120` default).
 - `Style`: `default`, `paper`, `blueprint`, or path to a `.json` file.
 - `Voice`: `kokoro[:voice_id]` (`af_heart`, `af_nova`, `am_adam`, `bf_emma`, `bm_george`, etc.), `gemini[:VoiceName]` (`Kore`, `Puck`, `Charon`; optional `Voice style:` and `Voice model:`), `<audio_path>`, or `none`.

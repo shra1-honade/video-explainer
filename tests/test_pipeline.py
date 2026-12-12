@@ -150,6 +150,8 @@ Captions: off
                 ("Audience: eli5\nMax duration: 60\n", "eli5", 60.0),
                 ("Audience: technical\nMax duration: 150.5\n", "technical", 150.5),
                 ("Audience: engineer\nMax duration: 180s\n", "technical", 180.0),
+                ("Audience: customer\nMax duration: 90\n", "customer", 90.0),
+                ("Audience: Prospect\n", "customer", 120.0),
             ]
             for hdr, exp_aud, exp_max in cases:
                 write_text(md, f"{hdr}## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
@@ -178,6 +180,26 @@ Captions: off
                 ("Mode: 3D Motion\n", "3d"),
                 ("Mode: 3D Studio\n", "3d"),
             ]
+            story_cases = [
+                ("", "explainer"),
+                ("Story: explainer\n", "explainer"),
+                ("Story: demo\n", "demo"),
+                ("Story: Customer Demo\n", "demo"),
+                ("Story: product-walkthrough\n", "demo"),
+                ("Story: case study\n", "case study"),
+                ("Story: customer_story\n", "case study"),
+            ]
+            for hdr, exp_story in story_cases:
+                write_text(md, f"{hdr}## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
+                parsed = common.parse_script(md)
+                self.assertEqual(parsed["story"], exp_story)
+                self.assertEqual(common.resolve_story(parsed), exp_story)
+
+            write_text(md, "Story: sitcom\n## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
+            with self.assertRaises(SystemExit) as cm_story:
+                common.parse_script(md)
+            self.assertIn("line 1", str(cm_story.exception))
+
             for hdr, exp_mode in mode_cases:
                 write_text(md, f"{hdr}## Scenes\n| id | start | end | visual |\n|---|---|---|---|\n| s01 | 0 | 2 | title: Hi ; Sub |\n")
                 parsed = common.parse_script(md)
